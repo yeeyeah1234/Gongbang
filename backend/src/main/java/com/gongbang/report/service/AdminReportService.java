@@ -4,6 +4,8 @@ import com.gongbang.comment.service.CommentModerationService;
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.member.service.*;
+import com.gongbang.notification.domain.NotificationType;
+import com.gongbang.notification.service.NotificationService;
 import com.gongbang.post.service.AdminPostService;
 import com.gongbang.report.domain.*;
 import com.gongbang.report.repository.ReportRepository;
@@ -29,6 +31,7 @@ public class AdminReportService {
     private final EntityManager em;
     private final com.gongbang.chat.service.ChatReportService chat;
     private final com.gongbang.board.service.BoardPostModerationService boardPosts;
+    private final NotificationService notifications;
 
     public record Item(
             Long id,
@@ -251,6 +254,15 @@ public class AdminReportService {
         }
         r.review(action, reason, actor, LocalDateTime.now(ZoneId.of("Asia/Seoul")));
         audit.record(actor, "REPORT_" + action, "REPORT", id, reason);
+        // 내부 검토 사유나 피신고자 제재 정보는 신고자 알림에 노출하지 않는다.
+        notifications.send(
+                r.getReporterId(),
+                NotificationType.REPORT_RESULT,
+                actor,
+                "REPORT",
+                id,
+                "신고 #" + id + ("DISMISS".equals(action) ? "이 기각되었어요" : "의 처리가 완료되었어요"),
+                "/notifications");
         return Item.of(r);
     }
 

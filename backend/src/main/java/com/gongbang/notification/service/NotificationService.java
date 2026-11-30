@@ -48,7 +48,10 @@ public class NotificationService {
             String message,
             String linkUrl) {
         // ② 내가 한 행동은 나에게 알리지 않는다 (정해진 시각 일정 알림은 예외 — actor가 없음)
-        if (actorId != null && actorId.equals(receiverId)) {
+        // 신고 결과는 관리자가 본인 신고를 처리한 경우에도 전달한다.
+        if (actorId != null
+                && actorId.equals(receiverId)
+                && type != NotificationType.REPORT_RESULT) {
             return Optional.empty();
         }
         // 탈퇴·삭제 회원은 조용히 건너뛴다. 예외로 잡으면 부르는 쪽 트랜잭션 전체가 rollback-only가 된다

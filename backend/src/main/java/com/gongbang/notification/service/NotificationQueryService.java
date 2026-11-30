@@ -100,10 +100,14 @@ public class NotificationQueryService {
                                                                 n.getActorId(),
                                                                 memberService.displayName(
                                                                         n.getActorId())),
-                                                (n.getType() == NotificationType.ADMIN_INVITE
-                                                                ? adminStatuses
-                                                                : statuses)
-                                                        .get(n.getTargetId())))
+                                                n.getTargetId() == null
+                                                        ? null
+                                                        : (n.getType()
+                                                                                == NotificationType
+                                                                                        .ADMIN_INVITE
+                                                                        ? adminStatuses
+                                                                        : statuses)
+                                                                .get(n.getTargetId())))
                         .toList();
         return PageResponse.of(items, page, size, result.getTotalElements());
     }
