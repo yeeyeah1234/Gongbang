@@ -43,7 +43,10 @@ export default function PostCreatePage() {
   const initialContest =
     (location.state as { prefillContest?: SelectedContest } | null)?.prefillContest ?? null
   const contestIdParam = Number(searchParams.get('contestId'))
-  const prefillQuery = useContestDetail(contestIdParam, initialContest === null)
+  const prefillQuery = useContestDetail(
+    contestIdParam,
+    initialContest === null && Number.isInteger(contestIdParam) && contestIdParam > 0,
+  )
   // PST-007 외부 공모전 사진 (등록한 뒤 차례로 올린다)
   const [images, setImages] = useState<PostImageDraft[]>([])
   const [values, setValues] = useState<PostFormValues>(() => ({
