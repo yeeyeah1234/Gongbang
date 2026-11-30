@@ -67,13 +67,13 @@ class PostCommandServiceTest {
     }
 
     private static PostCreateRequest contestRequest(
-            String title, Integer targetCount, LocalDate start, LocalDate end, String relatedUrl) {
+            String title, Integer targetCount, LocalDate end, String relatedUrl) {
         return new PostCreateRequest(
-                CONTEST_ID, null, title, targetCount, start, end, relatedUrl, "같이 하실 분 구해요");
+                CONTEST_ID, null, title, targetCount, end, relatedUrl, "같이 하실 분 구해요");
     }
 
     private static PostCreateRequest validContestRequest() {
-        return contestRequest("AI 공모전 팀원 모집", 4, TODAY, TODAY.plusDays(14), null);
+        return contestRequest("AI 공모전 팀원 모집", 4, TODAY.plusDays(14), null);
     }
 
     private static PostCreateRequest externalRequest(LocalDate deadline, String url) {
@@ -82,7 +82,6 @@ class PostCommandServiceTest {
                 new PostCreateRequest.External(" 외부 해커톤 ", "IT_SW", deadline, url),
                 "해커톤 같이 나가요",
                 3,
-                TODAY,
                 TODAY.plusDays(7),
                 null,
                 "백엔드 한 분 구합니다");
@@ -158,7 +157,7 @@ class PostCommandServiceTest {
     @DisplayName("공모전을 고르지 않으면 400 CONTEST_REQUIRED")
     void 공모전이_없으면_CONTEST_REQUIRED() {
         PostCreateRequest request =
-                new PostCreateRequest(null, null, "제목", 4, TODAY, TODAY.plusDays(1), null, "내용");
+                new PostCreateRequest(null, null, "제목", 4, TODAY.plusDays(1), null, "내용");
 
         assertThat(errorOf(request)).isEqualTo(ErrorCode.CONTEST_REQUIRED);
         verify(recruitPostRepository, never()).save(any());
@@ -170,14 +169,7 @@ class PostCommandServiceTest {
         PostCreateRequest external = externalRequest(DEADLINE, null);
         PostCreateRequest request =
                 new PostCreateRequest(
-                        CONTEST_ID,
-                        external.external(),
-                        "제목",
-                        4,
-                        TODAY,
-                        TODAY.plusDays(1),
-                        null,
-                        "내용");
+                        CONTEST_ID, external.external(), "제목", 4, TODAY.plusDays(1), null, "내용");
 
         assertThat(errorOf(request)).isEqualTo(ErrorCode.INVALID_INPUT);
     }
@@ -194,8 +186,7 @@ class PostCommandServiceTest {
     @DisplayName("마감일이 어제인 서비스 공모전이면 400 CONTEST_ENDED")
     void 마감된_서비스_공모전이면_CONTEST_ENDED() {
         givenContestDeadline(TODAY.minusDays(1));
-        PostCreateRequest request =
-                contestRequest("제목", 4, TODAY.minusDays(3), TODAY.minusDays(1), null);
+        PostCreateRequest request = contestRequest("제목", 4, TODAY.minusDays(1), null);
 
         assertThat(errorOf(request)).isEqualTo(ErrorCode.CONTEST_ENDED);
     }
@@ -215,26 +206,43 @@ class PostCommandServiceTest {
         givenContestDeadline(TODAY);
         givenSaveReturnsId(12L);
 
-        postCommandService.create(AUTHOR_ID, contestRequest("제목", 4, TODAY, TODAY, null), TODAY);
+        postCommandService.create(AUTHOR_ID, contestRequest("제목", 4, TODAY, null), TODAY);
 
         assertThat(savedPost().getRecruitEndDate()).isEqualTo(TODAY);
     }
 
     @Test
-    @DisplayName("종료일이 시작일보다 앞서면 400 INVALID_PERIOD")
-    void 종료일이_시작일보다_앞서면_INVALID_PERIOD() {
+    @DisplayName("종료일이 오늘보다 앞서면 400 INVALID_PERIOD이고 저장하지 않는다")
+    void 종료일이_오늘보다_앞서면_INVALID_PERIOD() {
         givenContestDeadline(DEADLINE);
-        PostCreateRequest request =
-                contestRequest("제목", 4, TODAY.plusDays(5), TODAY.plusDays(4), null);
 
-        assertThat(errorOf(request)).isEqualTo(ErrorCode.INVALID_PERIOD);
+        assertThat(errorOf(contestRequest("제목", 4, TODAY.minusDays(1), null)))
+                .isEqualTo(ErrorCode.INVALID_PERIOD);
+        verify(recruitPostRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("모집 시작일은 등록한 날짜로 저장한다")
+    void 모집_시작일은_등록일로_저장된다() {
+        givenContestDeadline(DEADLINE);
+        givenSaveReturnsId(18L);
+
+        postCommandService.create(AUTHOR_ID, validContestRequest(), TODAY);
+
+        assertThat(savedPost().getRecruitStartDate()).isEqualTo(TODAY);
+    }
+
+    @Test
+    @DisplayName("종료일을 보내지 않으면 400 INVALID_INPUT")
+    void 종료일이_없으면_INVALID_INPUT() {
+        assertThat(errorOf(contestRequest("제목", 4, null, null))).isEqualTo(ErrorCode.INVALID_INPUT);
     }
 
     @Test
     @DisplayName("종료일이 공모전 마감일보다 뒤면 400 INVALID_PERIOD")
     void 종료일이_공모전_마감일보다_뒤면_INVALID_PERIOD() {
         givenContestDeadline(DEADLINE);
-        PostCreateRequest request = contestRequest("제목", 4, TODAY, DEADLINE.plusDays(1), null);
+        PostCreateRequest request = contestRequest("제목", 4, DEADLINE.plusDays(1), null);
 
         assertThat(errorOf(request)).isEqualTo(ErrorCode.INVALID_PERIOD);
     }
@@ -243,8 +251,7 @@ class PostCommandServiceTest {
     @ValueSource(ints = {1, 9})
     @DisplayName("목표 인원이 2~8명 밖이면 400 INVALID_INPUT")
     void 목표_인원이_범위_밖이면_INVALID_INPUT(int targetCount) {
-        PostCreateRequest request =
-                contestRequest("제목", targetCount, TODAY, TODAY.plusDays(1), null);
+        PostCreateRequest request = contestRequest("제목", targetCount, TODAY.plusDays(1), null);
 
         assertThat(errorOf(request)).isEqualTo(ErrorCode.INVALID_INPUT);
     }
@@ -257,9 +264,7 @@ class PostCommandServiceTest {
         givenSaveReturnsId(13L);
 
         postCommandService.create(
-                AUTHOR_ID,
-                contestRequest("제목", targetCount, TODAY, TODAY.plusDays(1), null),
-                TODAY);
+                AUTHOR_ID, contestRequest("제목", targetCount, TODAY.plusDays(1), null), TODAY);
 
         assertThat(savedPost().getTargetCount()).isEqualTo(targetCount);
     }
@@ -267,9 +272,9 @@ class PostCommandServiceTest {
     @Test
     @DisplayName("제목이 공백뿐이거나 51자면 400 INVALID_INPUT")
     void 제목이_비었거나_너무_길면_INVALID_INPUT() {
-        assertThat(errorOf(contestRequest("   ", 4, TODAY, TODAY, null)))
+        assertThat(errorOf(contestRequest("   ", 4, TODAY, null)))
                 .isEqualTo(ErrorCode.INVALID_INPUT);
-        assertThat(errorOf(contestRequest("가".repeat(51), 4, TODAY, TODAY, null)))
+        assertThat(errorOf(contestRequest("가".repeat(51), 4, TODAY, null)))
                 .isEqualTo(ErrorCode.INVALID_INPUT);
     }
 
@@ -280,7 +285,7 @@ class PostCommandServiceTest {
         givenSaveReturnsId(14L);
         String title = "😀".repeat(50);
 
-        postCommandService.create(AUTHOR_ID, contestRequest(title, 4, TODAY, TODAY, null), TODAY);
+        postCommandService.create(AUTHOR_ID, contestRequest(title, 4, TODAY, null), TODAY);
 
         assertThat(savedPost().getTitle()).isEqualTo(title);
     }
@@ -289,8 +294,7 @@ class PostCommandServiceTest {
     @DisplayName("모집 내용이 2,001자면 400 INVALID_INPUT")
     void 내용이_너무_길면_INVALID_INPUT() {
         PostCreateRequest request =
-                new PostCreateRequest(
-                        CONTEST_ID, null, "제목", 4, TODAY, TODAY, null, "가".repeat(2001));
+                new PostCreateRequest(CONTEST_ID, null, "제목", 4, TODAY, null, "가".repeat(2001));
 
         assertThat(errorOf(request)).isEqualTo(ErrorCode.INVALID_INPUT);
     }
@@ -307,8 +311,7 @@ class PostCommandServiceTest {
             })
     @DisplayName("관련 URL이 http(s)://로 시작하는 주소가 아니면 400 INVALID_INPUT")
     void 관련_URL_형식이_틀리면_INVALID_INPUT(String url) {
-        assertThat(errorOf(contestRequest("제목", 4, TODAY, TODAY, url)))
-                .isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThat(errorOf(contestRequest("제목", 4, TODAY, url))).isEqualTo(ErrorCode.INVALID_INPUT);
     }
 
     @Test
@@ -335,7 +338,7 @@ class PostCommandServiceTest {
         givenSaveReturnsId(15L);
 
         postCommandService.create(
-                AUTHOR_ID, contestRequest("제목", 4, TODAY, TODAY, " HTTPS://Example.com/a "), TODAY);
+                AUTHOR_ID, contestRequest("제목", 4, TODAY, " HTTPS://Example.com/a "), TODAY);
 
         assertThat(savedPost().getRelatedUrl()).isEqualTo("HTTPS://Example.com/a");
     }
@@ -346,7 +349,7 @@ class PostCommandServiceTest {
         givenContestDeadline(DEADLINE);
         givenSaveReturnsId(15L);
 
-        postCommandService.create(AUTHOR_ID, contestRequest("제목", 4, TODAY, TODAY, " "), TODAY);
+        postCommandService.create(AUTHOR_ID, contestRequest("제목", 4, TODAY, " "), TODAY);
 
         assertThat(savedPost().getRelatedUrl()).isNull();
     }

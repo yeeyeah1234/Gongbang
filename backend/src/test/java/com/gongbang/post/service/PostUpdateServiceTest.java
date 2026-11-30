@@ -85,7 +85,7 @@ class PostUpdateServiceTest {
     }
 
     private static PostUpdateRequest targetOnly(int targetCount) {
-        return new PostUpdateRequest(null, targetCount, null, null, null, null);
+        return new PostUpdateRequest(null, targetCount, null, null, null);
     }
 
     private ErrorCode errorOf(Long memberId, PostUpdateRequest request) {
@@ -103,7 +103,7 @@ class PostUpdateServiceTest {
         postCommandService.update(
                 AUTHOR_ID,
                 POST_ID,
-                new PostUpdateRequest(" 새 제목 ", null, null, null, null, "새 내용"),
+                new PostUpdateRequest(" 새 제목 ", null, null, null, "새 내용"),
                 TODAY);
 
         assertThat(post.getTitle()).isEqualTo("새 제목");
@@ -120,7 +120,7 @@ class PostUpdateServiceTest {
         RecruitPost post = givenPost(1, PostStatus.RECRUITING);
 
         postCommandService.update(
-                AUTHOR_ID, POST_ID, new PostUpdateRequest(null, null, null, null, "", null), TODAY);
+                AUTHOR_ID, POST_ID, new PostUpdateRequest(null, null, null, "", null), TODAY);
 
         assertThat(post.getRelatedUrl()).isNull();
     }
@@ -130,7 +130,7 @@ class PostUpdateServiceTest {
     void 작성자가_아니면_403() {
         RecruitPost post = givenPost(1, PostStatus.RECRUITING);
 
-        assertThat(errorOf(99L, new PostUpdateRequest("남의 글", null, null, null, null, null)))
+        assertThat(errorOf(99L, new PostUpdateRequest("남의 글", null, null, null, null)))
                 .isEqualTo(ErrorCode.NOT_POST_AUTHOR);
         assertThat(post.getTitle()).isEqualTo("원래 제목");
     }
@@ -201,7 +201,7 @@ class PostUpdateServiceTest {
                         errorOf(
                                 AUTHOR_ID,
                                 new PostUpdateRequest(
-                                        null, null, null, DEADLINE.plusDays(1), null, null)))
+                                        null, null, DEADLINE.plusDays(1), null, null)))
                 .isEqualTo(ErrorCode.INVALID_PERIOD);
     }
 
@@ -213,7 +213,7 @@ class PostUpdateServiceTest {
         postCommandService.update(
                 AUTHOR_ID,
                 POST_ID,
-                new PostUpdateRequest("제목만", null, null, null, null, null),
+                new PostUpdateRequest("제목만", null, null, null, null),
                 DEADLINE.plusDays(10));
 
         assertThat(post.getTitle()).isEqualTo("제목만");
@@ -239,8 +239,66 @@ class PostUpdateServiceTest {
                         errorOf(
                                 AUTHOR_ID,
                                 new PostUpdateRequest(
-                                        null, null, null, LocalDate.of(2026, 12, 1), null, null)))
+                                        null, null, LocalDate.of(2026, 12, 1), null, null)))
                 .isEqualTo(ErrorCode.INVALID_PERIOD);
         verify(contestDetailService, never()).findEndDate(any());
+    }
+
+    @Test
+    @DisplayName("종료일을 어제로 바꾸면 400 INVALID_PERIOD이고 글은 그대로다")
+    void 종료일을_과거로_바꾸면_INVALID_PERIOD() {
+        RecruitPost post = givenPost(1, PostStatus.RECRUITING);
+
+        assertThat(
+                        errorOf(
+                                AUTHOR_ID,
+                                new PostUpdateRequest(null, null, TODAY.minusDays(1), null, null)))
+                .isEqualTo(ErrorCode.INVALID_PERIOD);
+        assertThat(post.getRecruitEndDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+    }
+
+    @Test
+    @DisplayName("종료일은 오늘로 바꿀 수 있고 모집 시작일은 그대로다")
+    void 종료일은_오늘로_바꿀_수_있다() {
+        RecruitPost post = givenPost(1, PostStatus.RECRUITING);
+        given(contestDetailService.findEndDate(CONTEST_ID)).willReturn(Optional.of(DEADLINE));
+
+        postCommandService.update(
+                AUTHOR_ID,
+                POST_ID,
+                new PostUpdateRequest(null, null, TODAY.plusDays(3), null, null),
+                TODAY.plusDays(3));
+
+        assertThat(post.getRecruitEndDate()).isEqualTo(TODAY.plusDays(3));
+        assertThat(post.getRecruitStartDate()).isEqualTo(TODAY);
+    }
+
+    @Test
+    @DisplayName("기간이 지난 글도 저장된 종료일을 그대로 보내면 다른 값을 고칠 수 있다")
+    void 지난_종료일을_바꾸지_않으면_수정할_수_있다() {
+        RecruitPost post = givenPost(1, PostStatus.RECRUITING);
+        given(contestDetailService.findEndDate(CONTEST_ID)).willReturn(Optional.of(DEADLINE));
+
+        postCommandService.update(
+                AUTHOR_ID,
+                POST_ID,
+                new PostUpdateRequest("제목만", null, LocalDate.of(2026, 12, 1), null, null),
+                LocalDate.of(2026, 12, 10));
+
+        assertThat(post.getTitle()).isEqualTo("제목만");
+    }
+
+    @Test
+    @DisplayName("시작일이 뒤 날짜인 예전 글은 종료일을 시작일보다 앞으로 바꿀 수 없다")
+    void 예전_글은_종료일을_시작일_앞으로_바꿀_수_없다() {
+        RecruitPost post = givenPost(1, PostStatus.RECRUITING);
+        ReflectionTestUtils.setField(post, "recruitStartDate", TODAY.plusDays(10));
+        given(contestDetailService.findEndDate(CONTEST_ID)).willReturn(Optional.of(DEADLINE));
+
+        assertThat(
+                        errorOf(
+                                AUTHOR_ID,
+                                new PostUpdateRequest(null, null, TODAY.plusDays(5), null, null)))
+                .isEqualTo(ErrorCode.INVALID_PERIOD);
     }
 }

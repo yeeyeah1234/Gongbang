@@ -106,7 +106,7 @@ class PostControllerTest {
     }
 
     @Test
-    @DisplayName("작성: 본문을 읽어 로그인 회원 ID와 함께 넘기고 { postId }를 돌려준다")
+    @DisplayName("작성: 본문을 읽어 로그인 회원 ID와 함께 넘기고 { postId }를 돌려준다 (예전 화면이 보내는 시작일은 무시)")
     void 작성() throws Exception {
         login();
         given(postCommandService.create(eq(MEMBER_ID), any(PostCreateRequest.class)))
@@ -145,10 +145,7 @@ class PostControllerTest {
                 .andExpect(status().isOk());
 
         verify(postCommandService)
-                .update(
-                        MEMBER_ID,
-                        10L,
-                        new PostUpdateRequest("새 제목", null, null, null, null, null));
+                .update(MEMBER_ID, 10L, new PostUpdateRequest("새 제목", null, null, null, null));
     }
 
     @Test
