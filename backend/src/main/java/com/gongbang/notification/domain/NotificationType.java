@@ -14,6 +14,9 @@ public enum NotificationType {
     TEAM_INVITE(SettingType.TEAM_INVITE, SendMode.IMMEDIATE, Category.TEAM_BUILDING),
     // NOTI-06 ④ 일정 알림은 메일 기본 꺼짐 → 메일 없음(null)
     EVENT_REMIND(SettingType.WORKSPACE, null, Category.WORKSPACE),
+    EVENT_CREATED(SettingType.WORKSPACE, null, Category.WORKSPACE),
+    TEAM_KICKED(null, null, Category.WORKSPACE),
+    REPORT_RESULT(null, null, Category.NOTICE),
     NOTICE_NEW(SettingType.WORKSPACE, SendMode.IMMEDIATE, Category.WORKSPACE),
     TEAM_DEADLINE(SettingType.WORKSPACE, SendMode.IMMEDIATE, Category.DEADLINE),
     BOOKMARK_DEADLINE(SettingType.BOOKMARK_DEADLINE, SendMode.DAILY_9AM, Category.DEADLINE),

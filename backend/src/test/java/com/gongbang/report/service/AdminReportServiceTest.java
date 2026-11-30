@@ -7,6 +7,8 @@ import com.gongbang.chat.service.ChatReportService;
 import com.gongbang.comment.service.CommentModerationService;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.member.service.*;
+import com.gongbang.notification.domain.NotificationType;
+import com.gongbang.notification.service.NotificationService;
 import com.gongbang.post.service.AdminPostService;
 import com.gongbang.report.domain.*;
 import com.gongbang.report.repository.ReportRepository;
@@ -17,6 +19,7 @@ class AdminReportServiceTest {
     final EntityManager em = mock(EntityManager.class);
     final CommentModerationService comments = mock(CommentModerationService.class);
     final AdminMemberManagementService members = mock(AdminMemberManagementService.class);
+    final NotificationService notifications = mock(NotificationService.class);
     final com.gongbang.board.service.BoardPostModerationService boardPosts =
             mock(com.gongbang.board.service.BoardPostModerationService.class);
     final AdminReportService service =
@@ -30,7 +33,8 @@ class AdminReportServiceTest {
                     mock(ReportRepository.class),
                     em,
                     mock(ChatReportService.class),
-                    boardPosts);
+                    boardPosts,
+                    notifications);
 
     Report report() {
         var r = Report.create(1L, 2L, ReportTargetType.COMMENT, 9L, ReportReasonCode.ABUSE, "내용");
@@ -75,6 +79,15 @@ class AdminReportServiceTest {
         assertThat(r.getReviewedAt()).isNotNull();
         verify(comments, never()).hideForReview(any(), any());
         verifyNoInteractions(members);
+        verify(notifications)
+                .send(
+                        1L,
+                        NotificationType.REPORT_RESULT,
+                        5L,
+                        "REPORT",
+                        8L,
+                        "신고 #8이 기각되었어요",
+                        "/notifications");
     }
 
     @Test
@@ -93,6 +106,15 @@ class AdminReportServiceTest {
                                         new AdminReportService.Review("DISMISS", "사유", null)))
                 .isInstanceOf(BusinessException.class);
         verify(comments, times(1)).hideForReview(5L, 9L);
+        verify(notifications, times(1))
+                .send(
+                        1L,
+                        NotificationType.REPORT_RESULT,
+                        5L,
+                        "REPORT",
+                        8L,
+                        "신고 #8의 처리가 완료되었어요",
+                        "/notifications");
     }
 
     @Test
@@ -109,5 +131,21 @@ class AdminReportServiceTest {
                                         new AdminReportService.Review("HIDE_COMMENT", "사유", null)))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(r.getStatus()).isEqualTo(ReportStatus.RECEIVED);
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void 관리자가_본인신고를_기각해도_결과알림을요청한다() {
+        report();
+        service.review(1L, 8L, new AdminReportService.Review("DISMISS", "내부 검토 사유", null));
+        verify(notifications)
+                .send(
+                        1L,
+                        NotificationType.REPORT_RESULT,
+                        1L,
+                        "REPORT",
+                        8L,
+                        "신고 #8이 기각되었어요",
+                        "/notifications");
     }
 }
