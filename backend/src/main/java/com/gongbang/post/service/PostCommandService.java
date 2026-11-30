@@ -74,7 +74,8 @@ public class PostCommandService {
         String content = requireText(request.content(), CONTENT_MAX_LENGTH);
         int targetCount = requireTargetCount(request.targetCount());
         String relatedUrl = optionalUrl(request.relatedUrl());
-        LocalDate startDate = require(request.recruitStartDate());
+        // ① 모집 시작일은 입력받지 않고 등록한 날짜로 저장한다
+        LocalDate startDate = today;
         LocalDate endDate = require(request.recruitEndDate());
 
         RecruitPost post;
@@ -147,7 +148,7 @@ public class PostCommandService {
         return ExternalContest.of(title, categoryId, deadline, url);
     }
 
-    /** PST-002 ②③: 마감된 공모전은 막고, 시작일 ≤ 종료일 ≤ 공모전 마감일이어야 한다. */
+    /** PST-002 ②③: 마감된 공모전은 막고, 시작일(등록일 = 오늘) ≤ 종료일 ≤ 공모전 마감일이어야 한다. */
     private void validatePeriod(
             LocalDate startDate, LocalDate endDate, LocalDate deadline, LocalDate today) {
         if (deadline.isBefore(today)) {
@@ -190,24 +191,23 @@ public class PostCommandService {
             targetCount = requireTargetCount(request.targetCount());
             validateTargetAgainstCurrent(post, targetCount);
         }
-        LocalDate startDate =
-                request.recruitStartDate() == null
-                        ? post.getRecruitStartDate()
-                        : request.recruitStartDate();
-        LocalDate endDate =
-                request.recruitEndDate() == null
-                        ? post.getRecruitEndDate()
-                        : request.recruitEndDate();
-        if (request.recruitStartDate() != null || request.recruitEndDate() != null) {
+        LocalDate endDate = post.getRecruitEndDate();
+        if (request.recruitEndDate() != null) {
+            // ⑦ 오늘과의 비교는 종료일을 바꿀 때만 한다. 기간이 지난 글도 종료일을 그대로 두면 다른 값을 고칠 수 있다
+            if (!request.recruitEndDate().equals(endDate)
+                    && request.recruitEndDate().isBefore(today)) {
+                throw new BusinessException(ErrorCode.INVALID_PERIOD);
+            }
+            endDate = request.recruitEndDate();
             // 이미 마감된 공모전의 글도 제목 등은 고칠 수 있어야 해서, 수정 때는 CONTEST_ENDED로 막지 않는다
-            validatePeriod(startDate, endDate, contestDeadline(post));
+            validatePeriod(post.getRecruitStartDate(), endDate, contestDeadline(post));
         }
         String relatedUrl =
                 request.relatedUrl() == null
                         ? post.getRelatedUrl()
                         : optionalUrl(request.relatedUrl());
 
-        post.update(title, content, targetCount, startDate, endDate, relatedUrl);
+        post.update(title, content, targetCount, endDate, relatedUrl);
         return postDetailService.describe(post, memberId, today);
     }
 

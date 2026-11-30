@@ -25,7 +25,6 @@ export interface PostFormValues {
   externalUrl: string
   title: string
   targetCount: number
-  recruitStartDate: string
   recruitEndDate: string
   relatedUrl: string
   content: string
@@ -49,7 +48,7 @@ export type PostFormErrors = Partial<Record<PostFormField, string>>
 export const MESSAGES = {
   contestRequired: '공모전을 선택해 주세요',
   contestEnded: '이미 마감된 공모전이에요',
-  endBeforeStart: '모집 종료일은 시작일보다 앞설 수 없어요',
+  endBeforeToday: '모집 종료일은 오늘보다 앞설 수 없어요',
   endAfterDeadline: '모집 종료일은 공모전 마감일보다 뒤일 수 없어요',
   invalidPeriod: '모집 기간을 다시 확인해 주세요',
   // 아래는 기능정의서에 문구가 없어 정한 것 (제목은 Figma 02-3 문구)
@@ -76,7 +75,6 @@ export const EMPTY_POST_FORM: PostFormValues = {
   title: '',
   // Figma 02-1 처음 값
   targetCount: 4,
-  recruitStartDate: '',
   recruitEndDate: '',
   relatedUrl: '',
   content: '',
@@ -123,18 +121,29 @@ export function validatePostForm(values: PostFormValues, today: string = todaySt
       errors.externalUrl = MESSAGES.urlInvalid
   }
 
-  return { ...errors, ...validatePostFields(values, contestDeadline(values)) }
+  return { ...errors, ...validatePostFields(values, contestDeadline(values), today) }
 }
 
-// 작성·수정이 함께 쓰는 칸 검사: 제목, ③ 시작일 ≤ 종료일 ≤ 공모전 마감일, ④ URL, 내용
-function validatePostFields(values: PostFormValues, deadline: string | undefined) {
+// 작성·수정이 함께 쓰는 칸 검사: 제목, ③ 오늘 ≤ 종료일 ≤ 공모전 마감일, ④ URL, 내용.
+// saved는 수정할 때의 저장된 기간. 오늘과의 비교는 종료일을 바꿨을 때만 한다 (PST-003 ⑦).
+function validatePostFields(
+  values: PostFormValues,
+  deadline: string | undefined,
+  today: string,
+  saved?: Pick<PostDetail, 'recruitStartDate' | 'recruitEndDate'>,
+) {
   const errors: PostFormErrors = {}
 
   if (!values.title.trim()) errors.title = MESSAGES.titleRequired
 
-  if (!values.recruitStartDate || !values.recruitEndDate) errors.period = MESSAGES.periodRequired
-  else if (values.recruitEndDate < values.recruitStartDate) errors.period = MESSAGES.endBeforeStart
-  else if (deadline && values.recruitEndDate > deadline) errors.period = MESSAGES.endAfterDeadline
+  const end = values.recruitEndDate
+  const endChanged = end !== saved?.recruitEndDate
+  if (!end) errors.period = MESSAGES.periodRequired
+  else if (endChanged && end < today) errors.period = MESSAGES.endBeforeToday
+  // 예전에 시작일을 뒤 날짜로 적은 글은 종료일을 시작일보다 앞으로 바꿀 수 없다
+  else if (endChanged && saved && end < saved.recruitStartDate)
+    errors.period = MESSAGES.invalidPeriod
+  else if (deadline && end > deadline) errors.period = MESSAGES.endAfterDeadline
 
   if (values.relatedUrl.trim() && !isHttpUrl(values.relatedUrl))
     errors.relatedUrl = MESSAGES.urlInvalid
@@ -144,8 +153,12 @@ function validatePostFields(values: PostFormValues, deadline: string | undefined
 }
 
 // PST-003 ④⑦ 수정 화면 검사. 공모전은 바꿀 수 없어 보지 않고, 목표 인원을 확정 인원과 비교한다.
-export function validatePostEditForm(values: PostFormValues, post: PostDetail) {
-  const errors = validatePostFields(values, post.contest.deadline)
+export function validatePostEditForm(
+  values: PostFormValues,
+  post: PostDetail,
+  today: string = todayString(),
+) {
+  const errors = validatePostFields(values, post.contest.deadline, today, post)
   if (values.targetCount < post.currentCount) errors.targetCount = MESSAGES.targetBelowCurrent
   // 모집완료 글은 같아도 된다
   else if (post.status === 'RECRUITING' && values.targetCount === post.currentCount)
@@ -159,7 +172,6 @@ export function toCreateRequest(values: PostFormValues): PostCreateRequest {
   const base = {
     title: values.title.trim(),
     targetCount: values.targetCount,
-    recruitStartDate: values.recruitStartDate,
     recruitEndDate: values.recruitEndDate,
     relatedUrl: relatedUrl || undefined,
     content: values.content.trim(),
@@ -185,14 +197,13 @@ export function toEditFormValues(post: PostDetail): PostFormValues {
     ...EMPTY_POST_FORM,
     title: post.title,
     targetCount: post.targetCount,
-    recruitStartDate: post.recruitStartDate,
     recruitEndDate: post.recruitEndDate,
     relatedUrl: post.relatedUrl ?? '',
     content: post.content,
   }
 }
 
-// PST-003: 바꾼 칸만 보낸다. 서버는 보내지 않은 칸을 그대로 두고, 기간을 보낼 때만 기간을 다시 검사한다.
+// PST-003: 바꾼 칸만 보낸다. 서버는 보내지 않은 칸을 그대로 두고, 종료일을 보낼 때만 기간을 다시 검사한다.
 // 관련 URL을 비우면 빈 문자열을 보내 없는 값으로 만든다 (⑦).
 export function toUpdateRequest(
   values: PostFormValues,
@@ -204,13 +215,8 @@ export function toUpdateRequest(
   const relatedUrl = values.relatedUrl.trim()
   if (title !== initial.title) request.title = title
   if (values.targetCount !== initial.targetCount) request.targetCount = values.targetCount
-  if (
-    values.recruitStartDate !== initial.recruitStartDate ||
-    values.recruitEndDate !== initial.recruitEndDate
-  ) {
-    request.recruitStartDate = values.recruitStartDate
+  if (values.recruitEndDate !== initial.recruitEndDate)
     request.recruitEndDate = values.recruitEndDate
-  }
   if (relatedUrl !== initial.relatedUrl) request.relatedUrl = relatedUrl
   if (content !== initial.content) request.content = content
   return request

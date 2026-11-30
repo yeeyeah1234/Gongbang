@@ -141,6 +141,7 @@ function PostEditForm({ post }: { post: PostDetail }) {
           post.contest.isExternal && <PostImagePicker drafts={images} onChange={setImages} />
         }
         values={values}
+        contestDeadline={post.contest.deadline}
         errors={errors}
         onChange={update}
         formError={formError}
