@@ -6,6 +6,7 @@ import com.gongbang.chat.dto.ChatMessageReadRequest;
 import com.gongbang.chat.dto.ChatRoomResponse;
 import com.gongbang.chat.dto.DirectChatCreateRequest;
 import com.gongbang.chat.dto.DirectChatCreateResponse;
+import com.gongbang.chat.dto.MyChatRoomResponse;
 import com.gongbang.chat.service.ChatCommandService;
 import com.gongbang.chat.service.ChatQueryService;
 import com.gongbang.global.common.ApiResponse;
@@ -28,6 +29,13 @@ public class ChatController {
 
     private final ChatQueryService chatQueryService;
     private final ChatCommandService chatCommandService;
+
+    /** 전역 미니 메신저: 내가 참여한 모든 활성 팀의 채팅방 목록 조회. */
+    @GetMapping("/api/chat-rooms")
+    public ApiResponse<List<MyChatRoomResponse>> getMyChatRooms(
+            @AuthenticationPrincipal LoginMember me) {
+        return ApiResponse.success(chatQueryService.getMyChatRooms(me.getMemberId()));
+    }
 
     /** NET-04 팀 내 내 채팅방 목록 조회. */
     @GetMapping("/api/teams/{teamId}/chat-rooms")

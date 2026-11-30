@@ -7,16 +7,24 @@ import static org.mockito.Mockito.verify;
 
 import com.gongbang.chat.domain.ChatMessage;
 import com.gongbang.chat.domain.ChatMessageType;
+import com.gongbang.chat.domain.ChatRoom;
 import com.gongbang.chat.domain.ChatRoomMember;
+import com.gongbang.chat.domain.ChatRoomType;
+import com.gongbang.chat.dto.ChatMemberEventPayload;
 import com.gongbang.chat.dto.ChatMessageResponse;
 import com.gongbang.chat.dto.ChatRoomListUpdateEvent;
+import com.gongbang.chat.dto.ChatRoomResponse;
 import com.gongbang.chat.repository.ChatMessageRepository;
 import com.gongbang.chat.repository.ChatRoomMemberRepository;
+import com.gongbang.chat.repository.ChatRoomRepository;
+import com.gongbang.global.websocket.UserEventMessage;
 import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.service.MemberService;
+import com.gongbang.team.service.TeamService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,9 +40,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 class ChatMessageAfterCommitListenerTest {
 
     @Mock private SimpMessagingTemplate messagingTemplate;
+    @Mock private ChatRoomRepository chatRoomRepository;
     @Mock private ChatRoomMemberRepository chatRoomMemberRepository;
     @Mock private ChatMessageRepository chatMessageRepository;
     @Mock private MemberService memberService;
+    @Mock private TeamService teamService;
     @Mock private ObjectProvider<ChatFileUrlProvider> fileUrlProvider;
 
     private ChatMessageAfterCommitListener listener;
@@ -44,16 +54,20 @@ class ChatMessageAfterCommitListenerTest {
         listener =
                 new ChatMessageAfterCommitListener(
                         messagingTemplate,
+                        chatRoomRepository,
                         chatRoomMemberRepository,
                         chatMessageRepository,
                         memberService,
+                        teamService,
                         new ChatMessageMapper(fileUrlProvider));
     }
 
     @Test
-    @DisplayName("메시지 커밋 후 방 구독자에게 메시지를 브로드캐스트하고 참여자별 목록·안읽음 수를 갱신한다")
+    @DisplayName("메시지 커밋 후 방 구독자, 팀별 목록, 개인 전역 이벤트 채널(`/sub/members/{id}/events`)로 알린다")
     void 메시지_커밋_후_브로드캐스트() {
         LocalDateTime now = LocalDateTime.of(2026, 11, 20, 14, 0);
+        ChatRoom room = ChatRoom.create(10L, ChatRoomType.TEAM, "T:10");
+        ReflectionTestUtils.setField(room, "id", 100L);
         ChatMessage message = ChatMessage.create(100L, 1L, ChatMessageType.TEXT, "안녕", null);
         ReflectionTestUtils.setField(message, "id", 50L);
         ReflectionTestUtils.setField(message, "createdAt", now);
@@ -63,6 +77,8 @@ class ChatMessageAfterCommitListenerTest {
         ChatRoomMember receiver = ChatRoomMember.create(100L, 2L);
         receiver.updateLastReadMessageId(47L);
 
+        given(chatRoomRepository.findById(100L)).willReturn(Optional.of(room));
+        given(teamService.getTeamName(10L)).willReturn("공방팀");
         given(memberService.getProfileSummaries(List.of(1L)))
                 .willReturn(
                         Map.of(1L, new MemberProfileSummary(1L, "건우", "/img/1.png", List.of())));
@@ -91,5 +107,37 @@ class ChatMessageAfterCommitListenerTest {
                 .convertAndSend(
                         eq("/sub/teams/10/members/2/chat-rooms"), receiverListCaptor.capture());
         assertThat(receiverListCaptor.getValue().unreadCount()).isEqualTo(3L);
+
+        ArgumentCaptor<UserEventMessage> receiverGlobalCaptor =
+                ArgumentCaptor.forClass(UserEventMessage.class);
+        verify(messagingTemplate)
+                .convertAndSend(eq("/sub/members/2/events"), receiverGlobalCaptor.capture());
+        assertThat(receiverGlobalCaptor.getValue().type()).isEqualTo("CHAT_MESSAGE");
+        ChatMemberEventPayload payload =
+                (ChatMemberEventPayload) receiverGlobalCaptor.getValue().payload();
+        assertThat(payload.teamName()).isEqualTo("공방팀");
+        assertThat(payload.roomName()).isEqualTo("공방팀");
+        assertThat(payload.senderNickname()).isEqualTo("건우");
+        assertThat(payload.content()).isEqualTo("안녕");
+        assertThat(payload.unreadCount()).isEqualTo(3L);
+    }
+
+    @Test
+    @DisplayName("읽음 처리 커밋 후 개인 전역 이벤트 채널에도 CHAT_ROOM_READ를 발행한다")
+    void 읽음_처리_후_전역_이벤트() {
+        LocalDateTime now = LocalDateTime.of(2026, 11, 20, 14, 5);
+        ChatRoomResponse.LastMessageInfo lastMsg =
+                new ChatRoomResponse.LastMessageInfo("안녕", "건우", now);
+
+        listener.onRoomRead(new ChatRoomReadEvent(10L, 100L, 2L, lastMsg, now));
+
+        ArgumentCaptor<UserEventMessage> eventCaptor =
+                ArgumentCaptor.forClass(UserEventMessage.class);
+        verify(messagingTemplate)
+                .convertAndSend(eq("/sub/members/2/events"), eventCaptor.capture());
+        assertThat(eventCaptor.getValue().type()).isEqualTo("CHAT_ROOM_READ");
+        ChatRoomListUpdateEvent body = (ChatRoomListUpdateEvent) eventCaptor.getValue().payload();
+        assertThat(body.roomId()).isEqualTo(100L);
+        assertThat(body.unreadCount()).isZero();
     }
 }

@@ -1,6 +1,7 @@
 import RequiredNicknamePage from './pages/mypage/RequiredNicknamePage'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { SiteLayout } from './components/layout/SiteLayout'
+import { GlobalChatShell } from './features/chat/components/GlobalChatShell'
 import ContestDetailPage from './pages/ContestDetailPage'
 import HomePage from './pages/HomePage'
 import SearchPage from './pages/SearchPage'
@@ -212,79 +213,84 @@ export const router = createBrowserRouter([
     children: [{ path: '/mypage/nickname', element: <RequiredNicknamePage /> }],
   },
   {
-    // GNB가 붙는 화면
-    element: <SiteLayout />,
+    element: <GlobalChatShell />,
     children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/contests/:contestId', element: <ContestDetailPage /> },
-      { path: '/search', element: <SearchPage /> },
-      // PST-001 커뮤니티 모집글 목록 (비회원도 본다)
-      { path: '/posts', element: <PostListPage /> },
-      // PST-005 모집글 상세 (비회원도 본다. /posts/new는 아래 로그인 그룹이 먼저 받는다)
-      { path: '/posts/:postId', element: <PostDetailPage /> },
-      // BRD-001·004 커뮤니티 게시판 목록·상세 (비회원도 본다. /board/new는 아래 로그인 그룹이 먼저 받는다)
-      { path: '/board', element: <BoardListPage /> },
-      { path: '/board/:boardPostId', element: <BoardDetailPage /> },
-      // 정진우 AUTH (로그인 화면 경로 /login, 돌아갈 주소는 ?redirect=)
       {
-        element: <RequireGuest />,
+        // GNB가 붙는 화면
+        element: <SiteLayout />,
         children: [
-          { path: '/login', element: <LoginPage /> },
-          { path: '/signup', element: <SignupPage /> },
-          { path: '/signup/social', element: <SocialSignupPage /> },
+          { path: '/', element: <HomePage /> },
+          { path: '/contests/:contestId', element: <ContestDetailPage /> },
+          { path: '/search', element: <SearchPage /> },
+          // PST-001 커뮤니티 모집글 목록 (비회원도 본다)
+          { path: '/posts', element: <PostListPage /> },
+          // PST-005 모집글 상세 (비회원도 본다. /posts/new는 아래 로그인 그룹이 먼저 받는다)
+          { path: '/posts/:postId', element: <PostDetailPage /> },
+          // BRD-001·004 커뮤니티 게시판 목록·상세 (비회원도 본다. /board/new는 아래 로그인 그룹이 먼저 받는다)
+          { path: '/board', element: <BoardListPage /> },
+          { path: '/board/:boardPostId', element: <BoardDetailPage /> },
+          // 정진우 AUTH (로그인 화면 경로 /login, 돌아갈 주소는 ?redirect=)
+          {
+            element: <RequireGuest />,
+            children: [
+              { path: '/login', element: <LoginPage /> },
+              { path: '/signup', element: <SignupPage /> },
+              { path: '/signup/social', element: <SocialSignupPage /> },
+            ],
+          },
+          { path: '/find-email', element: <FindEmailPage /> },
+          { path: '/find-password', element: <FindPasswordPage /> },
+          { path: '/restore', element: <RestorePage /> },
+          // AUTH-10 간편 로그인: 백엔드가 돌려보내는 곳, 처음 온 계정의 추가 정보 입력
+          { path: '/oauth/callback', element: <OAuthCallbackPage /> },
+          // MY-05 공개 프로필
+          { path: '/members/:memberId', element: <PublicProfilePage /> },
+          {
+            // AUTH-12 ②: 로그인이 필요한 화면 (마이페이지, 알림, 운영 공지)
+            element: <RequireLogin />,
+            children: [
+              { path: '/mypage', element: <Navigate to="/mypage/profile" replace /> },
+              { path: '/mypage/profile', element: <MyProfilePage /> },
+              { path: '/mypage/posts', element: <MyPostsPage /> },
+              { path: '/mypage/bookmarks', element: <MyBookmarksPage /> },
+              { path: '/mypage/settings', element: <AccountSettingsPage /> },
+              { path: '/notifications', element: <NotificationsPage /> },
+              // PST-002 모집글 작성 (비회원은 목록의 「글쓰기」에서 로그인 모달을 먼저 본다)
+              { path: '/posts/new', element: <PostCreatePage /> },
+              // PST-003 모집글 수정 (작성자가 아니면 화면이 막고, 서버도 403)
+              { path: '/posts/:postId/edit', element: <PostEditPage /> },
+              // BRD-002·003 게시글 작성·수정
+              { path: '/board/new', element: <BoardCreatePage /> },
+              { path: '/board/:boardPostId/edit', element: <BoardEditPage /> },
+              { path: '/service-notices/:serviceNoticeId', element: <ServiceNoticePage /> },
+              // WS-08 워크스페이스 팀 목록 (GNB 「워크스페이스」). 팀을 고르면 아래 /workspaces/:teamId로
+              { path: '/workspaces', element: <WorkspaceListPage /> },
+            ],
+          },
         ],
       },
-      { path: '/find-email', element: <FindEmailPage /> },
-      { path: '/find-password', element: <FindPasswordPage /> },
-      { path: '/restore', element: <RestorePage /> },
-      // AUTH-10 간편 로그인: 백엔드가 돌려보내는 곳, 처음 온 계정의 추가 정보 입력
-      { path: '/oauth/callback', element: <OAuthCallbackPage /> },
-      // MY-05 공개 프로필
-      { path: '/members/:memberId', element: <PublicProfilePage /> },
       {
-        // AUTH-12 ②: 로그인이 필요한 화면 (마이페이지, 알림, 운영 공지)
+        // WS-02 워크스페이스 공통 틀 (GNB 없음). 탭은 URL로 정한다: /workspaces/:teamId/{chat|docs|board|calendar|notice}
+        // 각 탭 담당자는 아래 element를 자기 화면으로 바꾼다 (WorkspaceLayout.tsx 맨 위 주석 참고)
         element: <RequireLogin />,
         children: [
-          { path: '/mypage', element: <Navigate to="/mypage/profile" replace /> },
-          { path: '/mypage/profile', element: <MyProfilePage /> },
-          { path: '/mypage/posts', element: <MyPostsPage /> },
-          { path: '/mypage/bookmarks', element: <MyBookmarksPage /> },
-          { path: '/mypage/settings', element: <AccountSettingsPage /> },
-          { path: '/notifications', element: <NotificationsPage /> },
-          // PST-002 모집글 작성 (비회원은 목록의 「글쓰기」에서 로그인 모달을 먼저 본다)
-          { path: '/posts/new', element: <PostCreatePage /> },
-          // PST-003 모집글 수정 (작성자가 아니면 화면이 막고, 서버도 403)
-          { path: '/posts/:postId/edit', element: <PostEditPage /> },
-          // BRD-002·003 게시글 작성·수정
-          { path: '/board/new', element: <BoardCreatePage /> },
-          { path: '/board/:boardPostId/edit', element: <BoardEditPage /> },
-          { path: '/service-notices/:serviceNoticeId', element: <ServiceNoticePage /> },
-          // WS-08 워크스페이스 팀 목록 (GNB 「워크스페이스」). 팀을 고르면 아래 /workspaces/:teamId로
-          { path: '/workspaces', element: <WorkspaceListPage /> },
-        ],
-      },
-    ],
-  },
-  {
-    // WS-02 워크스페이스 공통 틀 (GNB 없음). 탭은 URL로 정한다: /workspaces/:teamId/{chat|docs|board|calendar|notice}
-    // 각 탭 담당자는 아래 element를 자기 화면으로 바꾼다 (WorkspaceLayout.tsx 맨 위 주석 참고)
-    element: <RequireLogin />,
-    children: [
-      {
-        path: '/workspaces/:teamId',
-        element: <WorkspaceLayout />,
-        children: [
-          // 첫 입장은 채팅 탭
-          { index: true, element: <Navigate to="chat" replace /> },
-          { path: 'chat', element: <WorkspaceChatPage /> },
-          // DOC-01~04 문서 사이드바: documentId가 없으면 마지막으로 연 문서 또는 첫 문서로 옮긴다
-          { path: 'docs/:documentId?', element: <WorkspaceDocumentPage /> },
-          // WB-01 화이트보드 사이드바: boardId가 없으면 마지막으로 연 보드 또는 첫 보드로 옮긴다
-          { path: 'board/:boardId?', element: <WorkspaceBoardPage /> },
-          // CAL-01·03·04·05·08 월간 캘린더 (WorkspaceCalendarRoute가 lazy로 불러온다)
-          { path: 'calendar', element: <WorkspaceCalendarRoute /> },
-          // NTC-01: noticeId가 없으면 목록의 첫 공지로 옮긴다
-          { path: 'notice/:noticeId?', element: <WorkspaceNoticePage /> },
+          {
+            path: '/workspaces/:teamId',
+            element: <WorkspaceLayout />,
+            children: [
+              // 첫 입장은 채팅 탭
+              { index: true, element: <Navigate to="chat" replace /> },
+              { path: 'chat', element: <WorkspaceChatPage /> },
+              // DOC-01~04 문서 사이드바: documentId가 없으면 마지막으로 연 문서 또는 첫 문서로 옮긴다
+              { path: 'docs/:documentId?', element: <WorkspaceDocumentPage /> },
+              // WB-01 화이트보드 사이드바: boardId가 없으면 마지막으로 연 보드 또는 첫 보드로 옮긴다
+              { path: 'board/:boardId?', element: <WorkspaceBoardPage /> },
+              // CAL-01·03·04·05·08 월간 캘린더 (WorkspaceCalendarRoute가 lazy로 불러온다)
+              { path: 'calendar', element: <WorkspaceCalendarRoute /> },
+              // NTC-01: noticeId가 없으면 목록의 첫 공지로 옮긴다
+              { path: 'notice/:noticeId?', element: <WorkspaceNoticePage /> },
+            ],
+          },
         ],
       },
     ],

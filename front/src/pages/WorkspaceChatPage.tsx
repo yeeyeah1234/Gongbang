@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useSearchParams } from 'react-router'
 import { getErrorMessage } from '../api/errors'
 import { Toast } from '../components/ui/Toast'
 import {
@@ -10,6 +11,7 @@ import { ChatRoomList } from '../features/chat/components/ChatRoomList'
 import { ChatTimeline } from '../features/chat/components/ChatTimeline'
 import { RoomSettingsDrawer } from '../features/chat/components/RoomSettingsDrawer'
 import { uploadChatImage } from '../features/chat/api'
+import { useFloatingChatStore } from '../features/chat/floatingStore'
 import { mapChatMessage, mapChatRoom, mapTeamMember } from '../features/chat/format'
 import {
   useChatMessages,
@@ -52,18 +54,22 @@ function buildDdayAlertMessage(deadline: string | null): string {
 /** 워크스페이스 채팅 화면 (/workspaces/:teamId/chat, F-NET-06) */
 export default function WorkspaceChatPage() {
   const { teamId, summary, realtime } = useWorkspace()
+  const [searchParams] = useSearchParams()
+  const queryRoomId = Number(searchParams.get('roomId'))
+  const requestedRoomId = Number.isFinite(queryRoomId) && queryRoomId > 0 ? queryRoomId : null
 
   const deadlineBadge = getDeadlineBadge(summary.deadline)
   const isTeamEnded = deadlineBadge?.tone === 'ended'
   const autoAlertMessage = buildDdayAlertMessage(summary.deadline)
 
   const [showAutoAlert, setShowAutoAlert] = useState(true)
-  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null)
+  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(requestedRoomId)
   // 1024px 미만에서 방 화면이 열려 있는지. 닫혀 있으면 방을 그리지 않아 보지 않은 방을 읽음 처리하지 않는다
-  const [roomOpen, setRoomOpen] = useState(false)
+  const [roomOpen, setRoomOpen] = useState(requestedRoomId !== null)
   const isWide = useIsWide()
   const showTimeline = isWide || roomOpen
   const [sortOrder, setSortOrder] = useState<RoomSortOrder>('latest')
+  const setFullPageViewingRoomId = useFloatingChatStore((s) => s.setFullPageViewingRoomId)
 
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [delegateTarget, setDelegateTarget] = useState<TeamMember | null>(null)
@@ -170,6 +176,14 @@ export default function WorkspaceChatPage() {
       // 메시지 캐시 적재는 useWorkspaceRealtime에서 처리하며 읽음 Sync는 ChatTimeline의 onReachBottom이 수행한다
     })
   }, [activeRoomId, realtime])
+
+  // 전체 화면 채팅에서 현재 보고 있는 방은 전역 카톡형 팝업 알림을 띄우지 않는다
+  useEffect(() => {
+    setFullPageViewingRoomId(showTimeline ? activeRoomId : null)
+    return () => {
+      setFullPageViewingRoomId(null)
+    }
+  }, [showTimeline, activeRoomId, setFullPageViewingRoomId])
 
   const handleReachBottom = useCallback(() => {
     if (activeRoomId !== null && latestMessageId !== null) {

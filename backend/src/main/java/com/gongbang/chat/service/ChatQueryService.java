@@ -8,6 +8,7 @@ import com.gongbang.chat.domain.ChatRoomType;
 import com.gongbang.chat.dto.ChatMessagePageResponse;
 import com.gongbang.chat.dto.ChatMessageResponse;
 import com.gongbang.chat.dto.ChatRoomResponse;
+import com.gongbang.chat.dto.MyChatRoomResponse;
 import com.gongbang.chat.repository.ChatMessageRepository;
 import com.gongbang.chat.repository.ChatRoomMemberRepository;
 import com.gongbang.chat.repository.ChatRoomRepository;
@@ -15,11 +16,14 @@ import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.service.MemberService;
+import com.gongbang.team.dto.MyTeamResponse;
+import com.gongbang.team.service.TeamListService;
 import com.gongbang.team.service.TeamMemberService;
 import com.gongbang.team.service.TeamService;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -43,9 +47,66 @@ public class ChatQueryService {
     private final ChatMessageRepository chatMessageRepository;
     private final TeamMemberService teamMemberService;
     private final TeamService teamService;
+    private final TeamListService teamListService;
     private final MemberService memberService;
     private final ChatMembershipService chatMembershipService;
     private final ChatMessageMapper chatMessageMapper;
+
+    /** 전역 미니 메신저: 내가 속한 모든 활성 팀의 참여 채팅방 목록을 최근 활동순으로 조회한다. */
+    @Transactional
+    public List<MyChatRoomResponse> getMyChatRooms(Long memberId) {
+        List<MyTeamResponse> myTeams = teamListService.getMyTeams(memberId);
+        if (myTeams.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, MyTeamResponse> teamById = new LinkedHashMap<>();
+        for (MyTeamResponse team : myTeams) {
+            teamById.put(team.teamId(), team);
+            chatMembershipService.ensureTeamRoomsInitialized(team.teamId());
+        }
+
+        List<ChatRoom> rooms =
+                chatRoomRepository.findJoinedRoomsByTeamIdsOrderByRecent(
+                        teamById.keySet(), memberId);
+        if (rooms.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> roomIds = rooms.stream().map(ChatRoom::getId).toList();
+        Map<Long, List<ChatRoomMember>> membersByRoom = groupMembersByRoom(roomIds);
+        Map<Long, ChatMessage> latestMessageByRoom = loadLatestMessagesByRoom(roomIds);
+        Map<Long, MemberProfileSummary> profiles =
+                loadProfilesForRooms(rooms, membersByRoom, latestMessageByRoom, memberId);
+
+        List<MyChatRoomResponse> result = new ArrayList<>(rooms.size());
+        for (ChatRoom room : rooms) {
+            MyTeamResponse team = teamById.get(room.getTeamId());
+            if (team == null) {
+                continue;
+            }
+            ChatRoomResponse roomResp =
+                    toChatRoomResponse(
+                            room,
+                            memberId,
+                            team.name(),
+                            membersByRoom.getOrDefault(room.getId(), List.of()),
+                            latestMessageByRoom.get(room.getId()),
+                            profiles);
+            result.add(
+                    new MyChatRoomResponse(
+                            room.getTeamId(),
+                            team.name(),
+                            team.isEnded(),
+                            roomResp.roomId(),
+                            roomResp.type(),
+                            roomResp.name(),
+                            roomResp.partner(),
+                            roomResp.lastMessage(),
+                            roomResp.unreadCount()));
+        }
+        return result;
+    }
 
     /** NET-04 내가 참여한 팀 채팅방 목록을 최근 활동순으로 조회한다. */
     @Transactional
