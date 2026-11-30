@@ -130,7 +130,7 @@ export function ChatToastStack() {
       aria-label="새 채팅 알림"
       className={
         isMessengerOpen
-          ? 'pointer-events-none fixed top-20 right-4 z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col gap-2.5 sm:top-auto sm:right-[430px] sm:bottom-6 sm:flex-col-reverse'
+          ? 'pointer-events-none fixed top-20 right-4 z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col gap-2.5 sm:right-6 lg:top-auto lg:right-[430px] lg:bottom-6 lg:flex-col-reverse'
           : 'pointer-events-none fixed right-4 bottom-[88px] z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2.5 sm:right-6'
       }
     >

@@ -33,7 +33,6 @@ function GlobalChatLayer({
 
   return (
     <>
-      <ChatToastStack />
       <FloatingChatMessenger
         myMemberId={myMemberId}
         connected={realtime.connected}
@@ -41,6 +40,7 @@ function GlobalChatLayer({
         currentWorkspaceTeamId={currentWorkspaceTeamId}
         hideLauncher={hideLauncher}
       />
+      <ChatToastStack />
     </>
   )
 }
