@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { getApiError } from '../../api/errors'
+import { useContestDetail } from '../../features/contest/hooks'
 import { ContestPicker } from '../../features/post/components/ContestPicker'
 import { PostForm } from '../../features/post/components/PostForm'
 import { PostImagePicker } from '../../features/post/components/PostImagePicker'
@@ -12,7 +13,7 @@ import {
   todayString,
   validatePostForm,
 } from '../../features/post/postForm'
-import type { PostFormErrors, PostFormValues } from '../../features/post/postForm'
+import type { PostFormErrors, PostFormValues, SelectedContest } from '../../features/post/postForm'
 import { POST_IMAGE_MESSAGES } from '../../features/post/postImages'
 import type { PostImageDraft } from '../../features/post/postImages'
 
@@ -35,23 +36,48 @@ function serverErrorToField(code: string | null, message: string | null): PostFo
 // PST-002 모집글 작성 / Figma 02-1·02-2·02-3. 로그인 회원만 들어온다 (RequireLogin).
 export default function PostCreatePage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
   const createPost = useCreatePost()
   const saveImages = useSavePostImages()
+  // MAIN-02 ⑩ 공모전 상세에서 넘어온 경우 해당 공모전을 미리 채운다 (새로고침·직접 링크는 contestId 쿼리로 조회)
+  const initialContest =
+    (location.state as { prefillContest?: SelectedContest } | null)?.prefillContest ?? null
+  const contestIdParam = Number(searchParams.get('contestId'))
+  const prefillQuery = useContestDetail(contestIdParam, initialContest === null)
   // PST-007 외부 공모전 사진 (등록한 뒤 차례로 올린다)
   const [images, setImages] = useState<PostImageDraft[]>([])
   // PST-002 ① 모집 시작일은 오늘로 채워 둔다 (오늘부터 모집하면 입력을 건너뛸 수 있게)
   const [values, setValues] = useState<PostFormValues>(() => ({
     ...EMPTY_POST_FORM,
+    contest: initialContest,
     recruitStartDate: todayString(),
   }))
+  const [contestTouched, setContestTouched] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [serverErrors, setServerErrors] = useState<PostFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
 
+  const prefilledContest: SelectedContest | null =
+    !contestTouched && !values.contest && prefillQuery.data && !prefillQuery.data.isClosed
+      ? {
+          contestId: prefillQuery.data.contestId,
+          title: prefillQuery.data.title,
+          categoryName: prefillQuery.data.categoryName,
+          deadline: prefillQuery.data.deadline,
+        }
+      : null
+  const effectiveValues: PostFormValues = prefilledContest
+    ? { ...values, contest: prefilledContest }
+    : values
+
   // 한 번 「등록」을 누른 뒤부터는 고칠 때마다 다시 검사해 안내를 바로 지운다
-  const errors: PostFormErrors = submitted ? { ...validatePostForm(values), ...serverErrors } : {}
+  const errors: PostFormErrors = submitted
+    ? { ...validatePostForm(effectiveValues), ...serverErrors }
+    : {}
 
   const update = (patch: Partial<PostFormValues>) => {
+    if ('contest' in patch || 'contestMode' in patch) setContestTouched(true)
     setValues((prev) => ({ ...prev, ...patch }))
     setServerErrors({})
     setFormError(null)
@@ -61,13 +87,13 @@ export default function PostCreatePage() {
     setSubmitted(true)
     setServerErrors({})
     setFormError(null)
-    if (Object.keys(validatePostForm(values)).length > 0) return
+    if (Object.keys(validatePostForm(effectiveValues)).length > 0) return
 
-    createPost.mutate(toCreateRequest(values), {
+    createPost.mutate(toCreateRequest(effectiveValues), {
       // ⑦ 등록하면 상세 화면으로. 외부 공모전 사진이 있으면 다 올린 뒤에 간다 (PST-007)
       onSuccess: ({ postId }) => {
         const detailPath = `/posts/${postId}`
-        if (values.contestMode !== 'external' || images.length === 0) {
+        if (effectiveValues.contestMode !== 'external' || images.length === 0) {
           navigate(detailPath, { replace: true })
           return
         }
@@ -96,13 +122,13 @@ export default function PostCreatePage() {
       <title>모집글 작성 | 공방</title>
       <h1 className="text-title font-bold text-text">모집글 작성</h1>
       <PostForm
-        contestField={<ContestPicker values={values} errors={errors} onChange={update} />}
+        contestField={<ContestPicker values={effectiveValues} errors={errors} onChange={update} />}
         imageField={
-          values.contestMode === 'external' && (
+          effectiveValues.contestMode === 'external' && (
             <PostImagePicker drafts={images} onChange={setImages} />
           )
         }
-        values={values}
+        values={effectiveValues}
         errors={errors}
         onChange={update}
         formError={formError}
