@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
@@ -28,6 +28,7 @@ function formatDate(date: string | null) {
 
 // MAIN-02 ④: [바로가기] 주소가 없어 비활성일 때 마우스를 올리면 보이는 안내
 const NO_HOMEPAGE_MESSAGE = '바로가기 주소가 없는 공모전입니다.'
+const CLOSED_RECRUIT_MESSAGE = '마감된 공모전에는 모집글을 작성할 수 없어요.'
 
 function errorMessageOf(error: unknown) {
   if (axios.isAxiosError(error) && error.response?.data?.error?.message) {
@@ -94,6 +95,7 @@ function DetailSkeleton() {
 
 // MAIN-02 공모전 상세
 export default function ContestDetailPage() {
+  const navigate = useNavigate()
   const contestId = Number(useParams().contestId)
   const { data: contest, isPending, isError, error } = useContestDetail(contestId)
   const isLoggedIn = useIsLoggedIn()
@@ -142,6 +144,15 @@ export default function ContestDetailPage() {
   const handleCopyLink = async () => {
     await navigator.clipboard.writeText(window.location.href)
     toast.show('링크를 복사했어요')
+  }
+
+  // MAIN-02 ⑩ [모집글 작성]: 로그인 회원은 작성 화면으로 이동, 비회원은 로그인 안내 모달
+  const handleWritePost = () => {
+    if (!isLoggedIn) {
+      setLoginModalOpen(true)
+      return
+    }
+    navigate(`/posts/new?contestId=${contest.contestId}`)
   }
 
   // MAIN-02 ④ 버튼. [바로가기]는 위비티가 아닌 주최 측 원래 페이지로, 주소가 없으면 비활성
@@ -250,6 +261,41 @@ export default function ContestDetailPage() {
             {/* MAIN-02 ④ 버튼. 768px 미만(휴대폰)에서는 화면 아래 고정 줄로 옮긴다 */}
             <div className="hidden gap-2 p-6 pt-4 md:flex">{actionButtons}</div>
           </div>
+
+          {/* MAIN-02 ⑩: 팀원 모집글 목록 보러가기 · 모집글 작성 카드 (#180 카드 형태) */}
+          <section
+            aria-labelledby="contest-recruit-actions-title"
+            className="w-full overflow-hidden rounded-card border border-line bg-surface p-5 md:p-6"
+          >
+            <h2 id="contest-recruit-actions-title" className="text-body font-bold text-text">
+              팀원 모집
+            </h2>
+            <p className="mt-1 text-small text-text-sub">이 공모전에 함께할 팀원을 찾아보세요.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="md"
+                className="flex-1"
+                onClick={() => navigate(`/posts?contestId=${contest.contestId}`)}
+              >
+                모집글 보러가기
+              </Button>
+              <span
+                className="flex flex-1"
+                title={contest.isClosed ? CLOSED_RECRUIT_MESSAGE : undefined}
+              >
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className="flex-1"
+                  disabled={contest.isClosed}
+                  onClick={handleWritePost}
+                >
+                  모집글 작성
+                </Button>
+              </span>
+            </div>
+          </section>
 
           {recruitingPosts.length > 0 && (
             <ContestRecruitingPosts
