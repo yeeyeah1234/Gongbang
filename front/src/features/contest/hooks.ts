@@ -54,7 +54,7 @@ export function useContestDetail(contestId: number, enabled = true) {
   const { viewer, ready } = useViewer()
   return useQuery({
     queryKey: contestKeys.detail(contestId, viewer),
-    enabled: ready && enabled && Number.isInteger(contestId) && contestId > 0,
+    enabled: ready && enabled,
     queryFn: () => fetchContest(contestId),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
