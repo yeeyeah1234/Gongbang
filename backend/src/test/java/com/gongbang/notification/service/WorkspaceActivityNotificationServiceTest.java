@@ -34,7 +34,8 @@ class WorkspaceActivityNotificationServiceTest {
                     new NotificationService(repository, settings, memberLookup, emails),
                     teams,
                     members,
-                    calendar);
+                    calendar,
+                    memberLookup);
     final LocalDateTime start = LocalDateTime.of(2030, 1, 2, 14, 0);
 
     @BeforeEach
@@ -50,6 +51,7 @@ class WorkspaceActivityNotificationServiceTest {
     }
 
     void calendarFixture() {
+        when(memberLookup.displayName(2L)).thenReturn("상현");
         when(calendar.findForReminder(3L))
                 .thenReturn(
                         Optional.of(
@@ -73,8 +75,8 @@ class WorkspaceActivityNotificationServiceTest {
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getReceiverId()).isEqualTo(4L);
         assertThat(saved.getValue().getType()).isEqualTo(NotificationType.EVENT_CREATED);
-        assertThat(saved.getValue().getMessage()).isEqualTo("새 일정: 회의");
-        assertThat(saved.getValue().getLinkUrl()).isEqualTo("/workspaces/1/calendar");
+        assertThat(saved.getValue().getMessage()).isEqualTo("상현님이 ‘회의’(1월 2일 14:00) 일정을 추가했어요");
+        assertThat(saved.getValue().getLinkUrl()).isEqualTo("/workspaces/1/calendar?eventId=3");
         verifyNoInteractions(emails);
     }
 
@@ -87,6 +89,28 @@ class WorkspaceActivityNotificationServiceTest {
                 .thenReturn(Optional.of(setting));
         service.calendarCreated(changed(CalendarEventChangeType.CREATED));
         verifyNoInteractions(repository, emails);
+    }
+
+    @Test
+    void 종일일정은_시각대신_종일로_안내한다() {
+        calendarFixture();
+        when(calendar.findForReminder(3L))
+                .thenReturn(
+                        Optional.of(
+                                CalendarEvent.create(
+                                        1L,
+                                        2L,
+                                        "회의",
+                                        start.toLocalDate().atStartOfDay(),
+                                        start.toLocalDate().atStartOfDay(),
+                                        true,
+                                        "BLUE",
+                                        null)));
+        service.calendarCreated(changed(CalendarEventChangeType.CREATED));
+        var saved = ArgumentCaptor.forClass(Notification.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getMessage()).isEqualTo("상현님이 ‘회의’(1월 2일 종일) 일정을 추가했어요");
+        assertThat(saved.getValue().getLinkUrl()).isEqualTo("/workspaces/1/calendar?eventId=3");
     }
 
     @Test
