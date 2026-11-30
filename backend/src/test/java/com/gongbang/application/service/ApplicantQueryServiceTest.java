@@ -17,6 +17,7 @@ import com.gongbang.member.domain.Member;
 import com.gongbang.member.service.MemberService;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.service.PostQueryService;
+import com.gongbang.team.service.TeamService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,13 +42,15 @@ class ApplicantQueryServiceTest {
     @Mock private ApplicationRepository applicationRepository;
     @Mock private PostQueryService postQueryService;
     @Mock private MemberService memberService;
+    @Mock private TeamService teamService;
 
     private ApplicantQueryService applicantQueryService;
 
     @BeforeEach
     void setUp() {
         applicantQueryService =
-                new ApplicantQueryService(applicationRepository, postQueryService, memberService);
+                new ApplicantQueryService(
+                        applicationRepository, postQueryService, memberService, teamService);
     }
 
     private void givenPost() {
@@ -64,6 +67,22 @@ class ApplicantQueryServiceTest {
         ReflectionTestUtils.setField(application, "id", id);
         ReflectionTestUtils.setField(application, "createdAt", createdAt);
         return application;
+    }
+
+    /** 팀(ID 100)의 현재 팀원과, 수락 상태로 남은 지원자 20·21. */
+    private void givenAcceptedApplicants(Long... activeMemberIds) {
+        LocalDateTime first = LocalDateTime.of(2026, 11, 13, 9, 0);
+        given(teamService.findTeamIdByPostId(POST_ID)).willReturn(Optional.of(100L));
+        given(teamService.findActiveMemberIds(100L)).willReturn(List.of(activeMemberIds));
+        given(
+                        applicationRepository.findByPostIdAndStatusOrderByCreatedAtAscIdAsc(
+                                POST_ID, ApplicationStatus.ACCEPTED))
+                .willReturn(
+                        List.of(
+                                application(1L, 20L, first),
+                                application(2L, 21L, first.plusMinutes(5))));
+        given(applicationRepository.countByStatus(POST_ID))
+                .willReturn(List.<Object[]>of(new Object[] {ApplicationStatus.ACCEPTED, 2L}));
     }
 
     private ErrorCode errorOf(Long memberId, String status) {
@@ -158,6 +177,52 @@ class ApplicantQueryServiceTest {
 
         assertThat(response.items()).isEmpty();
         assertThat(response.counts()).isEqualTo(new ApplicantListResponse.Counts(0, 0, 0));
+    }
+
+    @Test
+    @DisplayName("나가거나 강제 퇴장된 회원은 수락 탭 목록과 인원 수에서 빠진다")
+    void 나간_회원은_수락_탭에서_빠진다() {
+        givenPost();
+        givenAcceptedApplicants(AUTHOR_ID, 21L);
+
+        ApplicantListResponse response =
+                applicantQueryService.getApplicants(AUTHOR_ID, POST_ID, "ACCEPTED");
+
+        assertThat(response.items())
+                .extracting(ApplicantListResponse.Item::applicationId)
+                .containsExactly(2L);
+        assertThat(response.counts().accepted()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("현재 팀원인 수락 지원자는 먼저 지원한 순으로 모두 보인다 (다시 합류한 회원 포함)")
+    void 현재_팀원은_수락_탭에_보인다() {
+        givenPost();
+        givenAcceptedApplicants(AUTHOR_ID, 21L, 20L);
+
+        ApplicantListResponse response =
+                applicantQueryService.getApplicants(AUTHOR_ID, POST_ID, "ACCEPTED");
+
+        assertThat(response.items())
+                .extracting(ApplicantListResponse.Item::applicationId)
+                .containsExactly(1L, 2L);
+        assertThat(response.counts().accepted()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("대기 탭을 열어도 수락 인원 수는 현재 팀원만 센다")
+    void 대기_탭에서도_수락_인원은_현재_팀원만() {
+        givenPost();
+        givenAcceptedApplicants(AUTHOR_ID);
+        given(
+                        applicationRepository.findByPostIdAndStatusOrderByCreatedAtAscIdAsc(
+                                POST_ID, ApplicationStatus.PENDING))
+                .willReturn(List.of());
+
+        ApplicantListResponse response =
+                applicantQueryService.getApplicants(AUTHOR_ID, POST_ID, "PENDING");
+
+        assertThat(response.counts().accepted()).isZero();
     }
 
     @Test
