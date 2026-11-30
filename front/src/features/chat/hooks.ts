@@ -11,6 +11,7 @@ import {
   delegateTeamLeader,
   fetchChatMessages,
   fetchChatRooms,
+  fetchMyChatRooms,
   fetchTeamMembers,
   kickTeamMember,
   markChatRoomAsRead,
@@ -21,13 +22,24 @@ import type {
   ChatMessagePageApiResponse,
   ChatRoomApiItem,
   ChatRoomListUpdateEvent,
+  MyChatRoomApiItem,
 } from './types'
 
 export const chatKeys = {
+  myRooms: () => ['chat', 'my-rooms'] as const,
   all: (teamId: number) => ['workspace', teamId, 'chat'] as const,
   members: (teamId: number) => [...chatKeys.all(teamId), 'members'] as const,
   rooms: (teamId: number) => [...chatKeys.all(teamId), 'rooms'] as const,
   messages: (roomId: number | null) => ['chat-room', roomId, 'messages'] as const,
+}
+
+export function useMyChatRooms(enabled = true) {
+  return useQuery({
+    queryKey: chatKeys.myRooms(),
+    queryFn: fetchMyChatRooms,
+    enabled,
+    retry: false,
+  })
 }
 
 export function useTeamMembers(teamId: number, enabled = true) {
@@ -125,6 +137,39 @@ export function applyRoomListUpdateToCache(
   return true
 }
 
+/**
+ * 전역 내 전체 채팅방 목록 캐시를 실시간 이벤트로 갱신한다. 캐시에 없는 방이면 false를 반환해 재조회를 유도한다.
+ */
+export function applyMyRoomListUpdateToCache(
+  queryClient: QueryClient,
+  event: Pick<ChatRoomListUpdateEvent, 'roomId' | 'lastMessage' | 'unreadCount'>,
+): boolean {
+  const existing = queryClient.getQueryData<MyChatRoomApiItem[]>(chatKeys.myRooms())
+  if (!existing) return false
+
+  let matched = false
+  const updated = existing.map((room) => {
+    if (room.roomId !== event.roomId) return room
+    matched = true
+    return {
+      ...room,
+      lastMessage: event.lastMessage ?? room.lastMessage,
+      unreadCount: event.unreadCount,
+    }
+  })
+
+  if (!matched) return false
+
+  updated.sort((a, b) => {
+    const aTime = a.lastMessage?.createdAt ?? ''
+    const bTime = b.lastMessage?.createdAt ?? ''
+    return bTime.localeCompare(aTime)
+  })
+
+  queryClient.setQueryData<MyChatRoomApiItem[]>(chatKeys.myRooms(), updated)
+  return true
+}
+
 export function useOpenDirectChatMutation(teamId: number) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -166,6 +211,31 @@ export function useMarkRoomReadMutation(teamId: number) {
     mutationFn: ({ roomId, lastReadMessageId }: { roomId: number; lastReadMessageId: number }) =>
       markChatRoomAsRead(roomId, lastReadMessageId),
     onSuccess: (_, { roomId }) => {
+      queryClient.setQueryData<ChatRoomApiItem[]>(chatKeys.rooms(teamId), (old) =>
+        old?.map((room) => (room.roomId === roomId ? { ...room, unreadCount: 0 } : room)),
+      )
+      queryClient.setQueryData<MyChatRoomApiItem[]>(chatKeys.myRooms(), (old) =>
+        old?.map((room) => (room.roomId === roomId ? { ...room, unreadCount: 0 } : room)),
+      )
+    },
+  })
+}
+
+export function useMarkGlobalRoomReadMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      roomId,
+      lastReadMessageId,
+    }: {
+      roomId: number
+      teamId: number
+      lastReadMessageId: number
+    }) => markChatRoomAsRead(roomId, lastReadMessageId),
+    onSuccess: (_, { roomId, teamId }) => {
+      queryClient.setQueryData<MyChatRoomApiItem[]>(chatKeys.myRooms(), (old) =>
+        old?.map((room) => (room.roomId === roomId ? { ...room, unreadCount: 0 } : room)),
+      )
       queryClient.setQueryData<ChatRoomApiItem[]>(chatKeys.rooms(teamId), (old) =>
         old?.map((room) => (room.roomId === roomId ? { ...room, unreadCount: 0 } : room)),
       )

@@ -4,8 +4,14 @@ import type {
   ChatMessagePageApiResponse,
   ChatRoomApiItem,
   FileUploadApiResponse,
+  MyChatRoomApiItem,
   TeamMemberApiItem,
 } from './types'
+
+// 전역 미니 메신저: 내 전체 팀 채팅방 목록 조회
+export async function fetchMyChatRooms(): Promise<MyChatRoomApiItem[]> {
+  return (await apiClient.get<ApiResponse<MyChatRoomApiItem[]>>('/api/chat-rooms')).data.data
+}
 
 // NET-06 팀원 목록 조회
 export async function fetchTeamMembers(teamId: number): Promise<TeamMemberApiItem[]> {

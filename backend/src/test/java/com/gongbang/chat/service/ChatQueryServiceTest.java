@@ -14,6 +14,7 @@ import com.gongbang.chat.domain.ChatRoomMemberId;
 import com.gongbang.chat.domain.ChatRoomType;
 import com.gongbang.chat.dto.ChatMessagePageResponse;
 import com.gongbang.chat.dto.ChatRoomResponse;
+import com.gongbang.chat.dto.MyChatRoomResponse;
 import com.gongbang.chat.repository.ChatMessageRepository;
 import com.gongbang.chat.repository.ChatRoomMemberRepository;
 import com.gongbang.chat.repository.ChatRoomRepository;
@@ -21,6 +22,8 @@ import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.service.MemberService;
+import com.gongbang.team.dto.MyTeamResponse;
+import com.gongbang.team.service.TeamListService;
 import com.gongbang.team.service.TeamMemberService;
 import com.gongbang.team.service.TeamService;
 import java.time.LocalDateTime;
@@ -45,6 +48,7 @@ class ChatQueryServiceTest {
     @Mock private ChatMessageRepository chatMessageRepository;
     @Mock private TeamMemberService teamMemberService;
     @Mock private TeamService teamService;
+    @Mock private TeamListService teamListService;
     @Mock private MemberService memberService;
     @Mock private ChatMembershipService chatMembershipService;
     @Mock private ObjectProvider<ChatFileUrlProvider> fileUrlProvider;
@@ -60,6 +64,7 @@ class ChatQueryServiceTest {
                         chatMessageRepository,
                         teamMemberService,
                         teamService,
+                        teamListService,
                         memberService,
                         chatMembershipService,
                         new ChatMessageMapper(fileUrlProvider));
@@ -174,5 +179,53 @@ class ChatQueryServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).unreadCount()).isEqualTo(3L);
         assertThat(result.get(0).lastMessage().content()).isEqualTo("팀원이 입장했습니다.");
+    }
+
+    @Test
+    @DisplayName("전체 내 채팅방 목록 조회는 모든 활성 팀의 참여 방과 팀명·종료 여부를 함께 반환한다")
+    void 전체_내_채팅방_목록_조회() {
+        MyTeamResponse activeTeam =
+                new MyTeamResponse(
+                        10L,
+                        "공방팀",
+                        "공모전",
+                        null,
+                        null,
+                        false,
+                        true,
+                        2,
+                        List.of(),
+                        LocalDateTime.of(2026, 11, 29, 10, 0));
+        ChatRoom teamRoom = ChatRoom.create(10L, ChatRoomType.TEAM, "T:10");
+        ReflectionTestUtils.setField(teamRoom, "id", 100L);
+        ChatRoomMember myMem = ChatRoomMember.create(100L, 1L);
+        myMem.updateLastReadMessageId(10L);
+        ChatMessage msg = ChatMessage.create(100L, 2L, ChatMessageType.TEXT, "테스트 메시지", null);
+        ReflectionTestUtils.setField(msg, "id", 12L);
+        ReflectionTestUtils.setField(msg, "createdAt", LocalDateTime.of(2026, 11, 29, 10, 5));
+
+        given(teamListService.getMyTeams(1L)).willReturn(List.of(activeTeam));
+        given(
+                        chatRoomRepository.findJoinedRoomsByTeamIdsOrderByRecent(
+                                List.of(10L).stream().collect(java.util.stream.Collectors.toSet()),
+                                1L))
+                .willReturn(List.of(teamRoom));
+        given(chatRoomMemberRepository.findAllByIdChatRoomIdIn(List.of(100L)))
+                .willReturn(List.of(myMem));
+        given(chatMessageRepository.findLatestMessagesByRoomIds(List.of(100L)))
+                .willReturn(List.of(msg));
+        given(chatMessageRepository.countByChatRoomIdAndIdGreaterThan(100L, 10L)).willReturn(2L);
+        given(memberService.getProfileSummaries(anyCollection()))
+                .willReturn(Map.of(2L, new MemberProfileSummary(2L, "상현", null, List.of())));
+
+        List<MyChatRoomResponse> result = service.getMyChatRooms(1L);
+
+        verify(chatMembershipService).ensureTeamRoomsInitialized(10L);
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).teamId()).isEqualTo(10L);
+        assertThat(result.get(0).teamName()).isEqualTo("공방팀");
+        assertThat(result.get(0).isTeamEnded()).isFalse();
+        assertThat(result.get(0).name()).isEqualTo("공방팀");
+        assertThat(result.get(0).unreadCount()).isEqualTo(2L);
     }
 }

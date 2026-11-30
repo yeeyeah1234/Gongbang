@@ -78,6 +78,7 @@ export function useWorkspaceRealtime({
 
     const baseSubs: StompSubscription[] = []
     const roomSubsMap = roomSubscriptionsRef.current
+    let hasConnectedOnce = false
 
     const client = createStompClient({
       onConnect: (connectedClient) => {
@@ -162,6 +163,15 @@ export function useWorkspaceRealtime({
         // 이미 열려 있는 방 구독 복원
         for (const roomId of roomListenersRef.current.keys()) {
           attachRoomSubscription(connectedClient, roomId)
+        }
+
+        const isReconnect = hasConnectedOnce
+        hasConnectedOnce = true
+        if (isReconnect) {
+          void queryClient.invalidateQueries({ queryKey: chatKeys.rooms(teamId) })
+          for (const roomId of roomListenersRef.current.keys()) {
+            void queryClient.invalidateQueries({ queryKey: chatKeys.messages(roomId) })
+          }
         }
       },
       onDisconnect: () => {

@@ -36,6 +36,27 @@ export interface ChatRoomApiItem {
   unreadCount: number
 }
 
+// GET /api/chat-rooms (전역 미니 메신저 내 전체 채팅방 목록)
+export interface MyChatRoomApiItem {
+  teamId: number
+  teamName: string
+  isTeamEnded: boolean
+  roomId: number
+  type: RoomType
+  name: string
+  partner: {
+    memberId: number
+    nickname: string
+    profileImageUrl: string | null
+  } | null
+  lastMessage: {
+    content: string | null
+    senderNickname: string | null
+    createdAt: string
+  } | null
+  unreadCount: number
+}
+
 // GET /api/chat-rooms/{roomId}/messages · WS /sub/chat-rooms/{roomId} (NET-05)
 export interface ChatMessageApiItem {
   messageId: number
@@ -77,12 +98,51 @@ export interface TeamEventPayload {
   at: string
 }
 
+// WS /sub/members/{memberId}/events (type: CHAT_MESSAGE)
+export interface ChatMemberEventPayload {
+  teamId: number
+  teamName: string
+  roomId: number
+  roomType: RoomType
+  roomName: string
+  messageId: number
+  messageType: MessageType
+  senderId: number | null
+  senderNickname: string
+  senderProfileImageUrl: string | null
+  content: string | null
+  lastMessage: {
+    content: string | null
+    senderNickname: string | null
+    createdAt: string
+  } | null
+  unreadCount: number
+  updatedAt: string
+}
+
+// 카카오톡형 상단 팝업 알림 항목
+export interface ChatToastItem {
+  id: string
+  messageId: number
+  teamId: number
+  teamName: string
+  roomId: number
+  roomType: RoomType
+  roomName: string
+  senderId: number | null
+  senderNickname: string
+  senderProfileImageUrl: string | null
+  preview: string
+  createdAt: string
+}
+
 // WS /sub/members/{memberId}/events
 export interface UserEventPayload {
   type: string
   payload: {
     teamId?: number
     teamName?: string
+    [key: string]: unknown
   } | null
   at: string
 }
