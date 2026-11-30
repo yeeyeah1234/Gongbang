@@ -9,6 +9,7 @@ import com.gongbang.application.dto.ApplicantListResponse.MemberInfo;
 import com.gongbang.application.repository.ApplicationRepository;
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
+import com.gongbang.member.dto.ApplicantProfile;
 import com.gongbang.member.service.MemberService;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.service.PostQueryService;
@@ -59,11 +60,16 @@ public class ApplicantQueryService {
                         ? accepted
                         : applicationRepository.findByPostIdAndStatusOrderByCreatedAtAscIdAsc(
                                 postId, tab);
+        Map<Long, ApplicantProfile> profiles =
+                memberService.getApplicantProfiles(
+                        applications.stream().map(Application::getApplicantId).distinct().toList());
         List<Item> items =
                 applications.stream()
                         .map(
                                 application ->
-                                        Item.of(application, member(application.getApplicantId())))
+                                        Item.of(
+                                                application,
+                                                member(application.getApplicantId(), profiles)))
                         .toList();
         return new ApplicantListResponse(counts(postId, accepted.size()), items);
     }
@@ -89,22 +95,17 @@ public class ApplicantQueryService {
                 .orElseGet(List::of);
     }
 
-    /**
-     * 지원자 프로필 (③, INT-002 ①). 탈퇴·삭제 회원은 닉네임을 비워 화면이 「탈퇴한 사용자」로 보여 주게 한다. TODO(확인 필요): 회원 도메인(정진우)에
-     * 여러 명을 한 번에 읽는 메서드가 생기면 바꾼다. 지금은 한 명씩 읽는다.
-     */
-    private MemberInfo member(Long memberId) {
-        return memberService
-                .findActiveMember(memberId)
-                .map(
-                        m ->
-                                new MemberInfo(
-                                        memberId,
-                                        m.getNickname(),
-                                        m.getProfileImageUrl(),
-                                        m.getMajor(),
-                                        m.getBio()))
-                .orElseGet(() -> new MemberInfo(memberId, null, null, null, null));
+    /** REC-003 ③: 일괄 조회 결과로 응답을 구성하고 탈퇴 회원의 ID·null 표시를 유지한다. */
+    private MemberInfo member(Long memberId, Map<Long, ApplicantProfile> profiles) {
+        ApplicantProfile profile = profiles.get(memberId);
+        return profile == null
+                ? new MemberInfo(memberId, null, null, null, null)
+                : new MemberInfo(
+                        memberId,
+                        profile.nickname(),
+                        profile.profileImageUrl(),
+                        profile.major(),
+                        profile.bio());
     }
 
     private Counts counts(Long postId, long accepted) {

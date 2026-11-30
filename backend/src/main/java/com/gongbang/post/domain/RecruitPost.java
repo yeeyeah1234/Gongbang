@@ -31,7 +31,7 @@ public class RecruitPost {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // TODO(확인 필요): member 엔티티(정진우)가 생기면 연관관계로 바꿀지 정한다. 지금은 ID만 둔다.
+    // 회원 참조는 ID로 유지한다. 프로필 조회는 회원 서비스로 위임한다 (#152).
     @Column(name = "author_id", nullable = false, updatable = false)
     private Long authorId;
 

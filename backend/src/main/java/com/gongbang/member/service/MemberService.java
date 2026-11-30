@@ -12,6 +12,7 @@ import com.gongbang.member.domain.Member;
 import com.gongbang.member.domain.MemberStatus;
 import com.gongbang.member.domain.TermsAgreement;
 import com.gongbang.member.domain.TermsType;
+import com.gongbang.member.dto.ApplicantProfile;
 import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.dto.MyProfileResponse;
 import com.gongbang.member.dto.PublicProfileResponse;
@@ -122,6 +123,23 @@ public class MemberService {
         for (Long memberId : memberIds) {
             result.putIfAbsent(
                     memberId, new MemberProfileSummary(memberId, "탈퇴한 사용자", null, List.of()));
+        }
+        return result;
+    }
+
+    /** REC-003: 닉네임·사진·전공·한 줄 소개. 탈퇴·삭제·없는 회원도 ID는 보존한다. */
+    @Transactional(readOnly = true)
+    public Map<Long, ApplicantProfile> getApplicantProfiles(Collection<Long> memberIds) {
+        if (memberIds == null || memberIds.isEmpty()) return Map.of();
+        Set<Long> ids = new LinkedHashSet<>(memberIds);
+        ids.remove(null);
+        if (ids.isEmpty()) return Map.of();
+        Map<Long, ApplicantProfile> result = new HashMap<>();
+        for (Long id : ids) {
+            result.put(id, new ApplicantProfile(id, null, null, null, null));
+        }
+        for (ApplicantProfile profile : memberRepository.findActiveApplicantProfiles(ids)) {
+            result.put(profile.memberId(), profile);
         }
         return result;
     }
