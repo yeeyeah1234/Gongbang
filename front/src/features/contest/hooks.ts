@@ -50,11 +50,11 @@ export function useContestList(filter: { sort: ContestSort; category?: string })
 
 // MAIN-02. 상세 API는 부를 때마다 조회수가 오르므로, 한 번 연 화면에서는 다시 부르지 않는다.
 // (키를 'contests' 밖에 둬서 북마크 후 목록을 새로 고칠 때 같이 다시 부르지 않게 한다)
-export function useContestDetail(contestId: number) {
+export function useContestDetail(contestId: number, enabled = true) {
   const { viewer, ready } = useViewer()
   return useQuery({
     queryKey: contestKeys.detail(contestId, viewer),
-    enabled: ready,
+    enabled: ready && enabled && Number.isInteger(contestId) && contestId > 0,
     queryFn: () => fetchContest(contestId),
     staleTime: Infinity,
     refetchOnWindowFocus: false,

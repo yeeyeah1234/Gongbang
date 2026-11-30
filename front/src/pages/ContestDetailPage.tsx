@@ -152,7 +152,16 @@ export default function ContestDetailPage() {
       setLoginModalOpen(true)
       return
     }
-    navigate(`/posts/new?contestId=${contest.contestId}`)
+    navigate(`/posts/new?contestId=${contest.contestId}`, {
+      state: {
+        prefillContest: {
+          contestId: contest.contestId,
+          title: contest.title,
+          categoryName: contest.categoryName,
+          deadline: contest.deadline,
+        },
+      },
+    })
   }
 
   // MAIN-02 ④ 버튼. [바로가기]는 위비티가 아닌 주최 측 원래 페이지로, 주소가 없으면 비활성
