@@ -64,7 +64,7 @@ class CalendarReminderServiceTest {
                             "EVENT",
                             3L,
                             "내일 14:00 ‘회의’ 일정이 있어요",
-                            "/workspaces/1/calendar");
+                            "/workspaces/1/calendar?eventId=3");
         }
     }
 
@@ -86,7 +86,7 @@ class CalendarReminderServiceTest {
                         "EVENT",
                         3L,
                         "내일 ‘회의’ 일정이 있어요",
-                        "/workspaces/1/calendar");
+                        "/workspaces/1/calendar?eventId=3");
     }
 
     @Test

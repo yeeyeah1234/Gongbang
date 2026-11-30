@@ -35,7 +35,8 @@ class AdminReportDisplayTest {
                     repository,
                     mock(EntityManager.class),
                     mock(ChatReportService.class),
-                    board);
+                    board,
+                    mock(com.gongbang.notification.service.NotificationService.class));
 
     @Test
     void 삭제된글도_제목과작성자_처리자닉네임과현재권한을보여준다() {

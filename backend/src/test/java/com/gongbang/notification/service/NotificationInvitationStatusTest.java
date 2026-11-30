@@ -13,6 +13,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.data.domain.PageImpl;
 
 class NotificationInvitationStatusTest {
@@ -63,6 +65,39 @@ class NotificationInvitationStatusTest {
         when(repository.findPage(eq(1L), eq(false), anyList(), any()))
                 .thenReturn(new PageImpl<>(List.of()));
         assertThat(service.list(1L, 0, 20, false, null).items()).isEmpty();
+        verifyNoInteractions(invitations);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = NotificationType.class,
+            names = {
+                "WELCOME",
+                "ACCOUNT_SANCTION",
+                "NICKNAME_CHANGE_REQUIRED",
+                "TEAM_INVITE",
+                "ADMIN_INVITE"
+            })
+    void 대상ID가없는알림도_목록을조회할수있다(NotificationType type) {
+        Notification notification =
+                new Notification(
+                        1L,
+                        type,
+                        null,
+                        null,
+                        null,
+                        "계정 이용 안내",
+                        "/notifications",
+                        LocalDateTime.now());
+        when(repository.findPage(eq(1L), eq(false), anyList(), any()))
+                .thenReturn(new PageImpl<>(List.of(notification)));
+
+        var items = service.list(1L, 0, 20, false, null).items();
+
+        assertThat(items).hasSize(1);
+        assertThat(items.get(0).type()).isEqualTo(type.name());
+        assertThat(items.get(0).message()).isEqualTo("계정 이용 안내");
+        assertThat(items.get(0).invitation()).isNull();
         verifyNoInteractions(invitations);
     }
 }

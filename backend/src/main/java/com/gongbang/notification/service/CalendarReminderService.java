@@ -73,7 +73,7 @@ public class CalendarReminderService {
                     "EVENT",
                     item.getTargetId(),
                     message,
-                    "/workspaces/" + event.getTeamId() + "/calendar");
+                    "/workspaces/" + event.getTeamId() + "/calendar?eventId=" + item.getTargetId());
         }
     }
 }
