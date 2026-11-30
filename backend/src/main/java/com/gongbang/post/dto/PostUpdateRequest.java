@@ -9,7 +9,6 @@ import java.time.LocalDate;
 public record PostUpdateRequest(
         String title,
         Integer targetCount,
-        LocalDate recruitStartDate,
         LocalDate recruitEndDate,
         String relatedUrl,
         String content) {}

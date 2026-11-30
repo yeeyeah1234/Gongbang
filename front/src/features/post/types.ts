@@ -42,8 +42,7 @@ export interface PostCreateRequest {
   external?: PostExternalContestInput
   title: string
   targetCount: number
-  recruitStartDate: string // YYYY-MM-DD
-  recruitEndDate: string // YYYY-MM-DD
+  recruitEndDate: string // YYYY-MM-DD. 모집 시작일은 서버가 등록일로 저장한다
   relatedUrl?: string
   content: string
 }
@@ -104,7 +103,6 @@ export interface ApplicationCreateResponse {
 export interface PostUpdateRequest {
   title?: string
   targetCount?: number
-  recruitStartDate?: string
   recruitEndDate?: string
   relatedUrl?: string
   content?: string

@@ -1,7 +1,14 @@
 import type { FormEvent, ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
-import { CONTENT_MAX, TARGET_COUNT_MAX, TARGET_COUNT_MIN, TITLE_MAX, URL_MAX } from '../postForm'
+import {
+  CONTENT_MAX,
+  TARGET_COUNT_MAX,
+  TARGET_COUNT_MIN,
+  TITLE_MAX,
+  URL_MAX,
+  todayString,
+} from '../postForm'
 import type { PostFormErrors, PostFormValues } from '../postForm'
 
 interface PostFormProps {
@@ -10,6 +17,8 @@ interface PostFormProps {
   // PST-007 외부 공모전 사진 (외부 공모전일 때만)
   imageField?: ReactNode
   values: PostFormValues
+  // ③ 모집 종료일로 고를 수 있는 마지막 날 (공모전 마감일, 공모전을 고르기 전에는 없음)
+  contestDeadline?: string
   errors: PostFormErrors
   onChange: (patch: Partial<PostFormValues>) => void
   formError: string | null
@@ -24,6 +33,7 @@ export function PostForm({
   contestField,
   imageField,
   values,
+  contestDeadline,
   errors,
   onChange,
   formError,
@@ -57,18 +67,26 @@ export function PostForm({
         />
       </Counted>
 
-      {/* 넓은 화면은 한 줄, 중간 화면은 인원·기간 한 줄 + URL 아래 줄, 좁은 화면은 한 칸씩 */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1.4fr)_minmax(0,1fr)]">
+      {/* 넓은 화면은 한 줄, 중간 화면은 인원·종료일 한 줄 + URL 아래 줄, 좁은 화면은 한 칸씩 */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_240px_minmax(0,1fr)]">
         <TargetCountStepper
           value={values.targetCount}
           error={errors.targetCount}
           onChange={(targetCount) => onChange({ targetCount })}
         />
-        <PeriodFields
-          start={values.recruitStartDate}
-          end={values.recruitEndDate}
-          error={errors.period}
-          onChange={onChange}
+        {/* PST-002 ①③ 모집 종료일. 시작일은 입력받지 않는다 */}
+        <Input
+          id="post-recruit-end-date"
+          type="date"
+          label="모집 종료일"
+          required
+          value={values.recruitEndDate}
+          min={todayString()}
+          max={contestDeadline || undefined}
+          errorText={errors.period}
+          aria-invalid={errors.period ? true : undefined}
+          onChange={(event) => onChange({ recruitEndDate: event.target.value })}
+          className="min-w-0"
         />
         <div className="md:col-span-2 xl:col-span-1">
           <Input
@@ -201,59 +219,5 @@ function TargetCountStepper({
         {error ?? `작성자 포함 ${TARGET_COUNT_MIN}~${TARGET_COUNT_MAX}명`}
       </p>
     </div>
-  )
-}
-
-// PST-002 ①③ 모집 기간: 시작일 ~ 종료일
-function PeriodFields({
-  start,
-  end,
-  error,
-  onChange,
-}: {
-  start: string
-  end: string
-  error?: string
-  onChange: (
-    patch: Pick<PostFormValues, 'recruitStartDate'> | Pick<PostFormValues, 'recruitEndDate'>,
-  ) => void
-}) {
-  const dateClass = [
-    'h-14 min-w-0 flex-1 rounded-input bg-surface px-3 text-body sm:px-4 text-text focus:outline-none',
-    error
-      ? 'border-2 border-danger'
-      : 'border border-line-input focus:border-2 focus:border-primary',
-  ].join(' ')
-
-  return (
-    <fieldset className="flex min-w-0 flex-col">
-      <legend className="mb-2 text-body font-bold text-text">
-        모집 기간<span className="ml-1 font-normal text-text-sub">(필수)</span>
-      </legend>
-      <div className="flex items-center gap-2">
-        <input
-          type="date"
-          aria-label="모집 시작일"
-          value={start}
-          max={end || undefined}
-          aria-invalid={error ? true : undefined}
-          onChange={(event) => onChange({ recruitStartDate: event.target.value })}
-          className={dateClass}
-        />
-        <span aria-hidden="true" className="text-body text-text-sub">
-          ~
-        </span>
-        <input
-          type="date"
-          aria-label="모집 종료일"
-          value={end}
-          min={start || undefined}
-          aria-invalid={error ? true : undefined}
-          onChange={(event) => onChange({ recruitEndDate: event.target.value })}
-          className={dateClass}
-        />
-      </div>
-      {error && <p className="mt-2 text-small text-danger">{error}</p>}
-    </fieldset>
   )
 }

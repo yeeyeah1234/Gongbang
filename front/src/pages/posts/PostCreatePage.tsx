@@ -10,7 +10,6 @@ import {
   EMPTY_POST_FORM,
   MESSAGES,
   toCreateRequest,
-  todayString,
   validatePostForm,
 } from '../../features/post/postForm'
 import type { PostFormErrors, PostFormValues, SelectedContest } from '../../features/post/postForm'
@@ -47,11 +46,9 @@ export default function PostCreatePage() {
   const prefillQuery = useContestDetail(contestIdParam, initialContest === null)
   // PST-007 외부 공모전 사진 (등록한 뒤 차례로 올린다)
   const [images, setImages] = useState<PostImageDraft[]>([])
-  // PST-002 ① 모집 시작일은 오늘로 채워 둔다 (오늘부터 모집하면 입력을 건너뛸 수 있게)
   const [values, setValues] = useState<PostFormValues>(() => ({
     ...EMPTY_POST_FORM,
     contest: initialContest,
-    recruitStartDate: todayString(),
   }))
   const [contestTouched, setContestTouched] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -129,6 +126,11 @@ export default function PostCreatePage() {
           )
         }
         values={effectiveValues}
+        contestDeadline={
+          effectiveValues.contestMode === 'service'
+            ? effectiveValues.contest?.deadline
+            : effectiveValues.externalDeadline
+        }
         errors={errors}
         onChange={update}
         formError={formError}
