@@ -73,6 +73,7 @@ export function useGlobalChatRealtime({
     }
 
     const baseSubs: StompSubscription[] = []
+    let hasConnectedOnce = false
 
     const client = createStompClient({
       onConnect: (connectedClient) => {
@@ -182,6 +183,18 @@ export function useGlobalChatRealtime({
         const store = useFloatingChatStore.getState()
         if (store.isOpen && store.activeRoomId !== null) {
           subscribeActiveRoom(connectedClient, store.activeRoomId)
+        }
+
+        const isReconnect = hasConnectedOnce
+        hasConnectedOnce = true
+        if (isReconnect) {
+          void queryClient.invalidateQueries({ queryKey: chatKeys.myRooms() })
+          if (store.isOpen && store.activeRoomId !== null) {
+            void queryClient.invalidateQueries({ queryKey: chatKeys.messages(store.activeRoomId) })
+          }
+          if (store.isOpen && store.activeTeamId !== null) {
+            void queryClient.invalidateQueries({ queryKey: chatKeys.rooms(store.activeTeamId) })
+          }
         }
       },
       onDisconnect: () => {

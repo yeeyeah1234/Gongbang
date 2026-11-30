@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { CloseIcon } from '../../../components/icons/Icons'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Badge } from '../../../components/ui/Badge'
@@ -8,6 +8,27 @@ import { useFloatingChatStore } from '../floatingStore'
 import type { ChatToastItem } from '../types'
 
 const TOAST_DURATION_MS = 5000
+const BELL_DIALOG_SELECTOR = '[role="dialog"][aria-label="알림"]'
+
+function subscribeBellDialog(onStoreChange: () => void) {
+  if (typeof document === 'undefined' || !document.body) {
+    return () => {}
+  }
+  const observer = new MutationObserver(() => {
+    onStoreChange()
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+  return () => observer.disconnect()
+}
+
+function getBellDialogSnapshot(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.querySelector(BELL_DIALOG_SELECTOR) !== null
+}
+
+function useNotificationBellOpen(): boolean {
+  return useSyncExternalStore(subscribeBellDialog, getBellDialogSnapshot, () => false)
+}
 
 interface ToastCardProps {
   toast: ChatToastItem
@@ -89,13 +110,15 @@ function ChatToastCard({ toast, onOpen, onDismiss }: ToastCardProps) {
   )
 }
 
-/** 카카오톡 스타일 우상단 실시간 채팅 알림 스택 */
+/** 카카오톡 스타일 실시간 채팅 알림 스택 */
 export function ChatToastStack() {
   const toasts = useFloatingChatStore((s) => s.toasts)
+  const isMessengerOpen = useFloatingChatStore((s) => s.isOpen)
   const openRoom = useFloatingChatStore((s) => s.openRoom)
   const dismissToast = useFloatingChatStore((s) => s.dismissToast)
+  const notificationBellOpen = useNotificationBellOpen()
 
-  if (toasts.length === 0) return null
+  if (notificationBellOpen || toasts.length === 0) return null
 
   const handleOpen = (toast: ChatToastItem) => {
     dismissToast(toast.id)
@@ -105,7 +128,11 @@ export function ChatToastStack() {
   return (
     <aside
       aria-label="새 채팅 알림"
-      className="pointer-events-none fixed top-20 right-4 z-50 flex w-[340px] max-w-[calc(100vw-32px)] flex-col gap-2.5 sm:top-24 sm:right-6"
+      className={
+        isMessengerOpen
+          ? 'pointer-events-none fixed top-20 right-4 z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col gap-2.5 sm:top-auto sm:right-[430px] sm:bottom-6 sm:flex-col-reverse'
+          : 'pointer-events-none fixed right-4 bottom-[88px] z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2.5 sm:right-6'
+      }
     >
       {toasts.map((toast) => (
         <div key={toast.id} className="pointer-events-auto">

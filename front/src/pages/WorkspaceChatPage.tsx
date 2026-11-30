@@ -54,7 +54,7 @@ function buildDdayAlertMessage(deadline: string | null): string {
 /** 워크스페이스 채팅 화면 (/workspaces/:teamId/chat, F-NET-06) */
 export default function WorkspaceChatPage() {
   const { teamId, summary, realtime } = useWorkspace()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const queryRoomId = Number(searchParams.get('roomId'))
   const requestedRoomId = Number.isFinite(queryRoomId) && queryRoomId > 0 ? queryRoomId : null
 
@@ -63,11 +63,10 @@ export default function WorkspaceChatPage() {
   const autoAlertMessage = buildDdayAlertMessage(summary.deadline)
 
   const [showAutoAlert, setShowAutoAlert] = useState(true)
-  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(requestedRoomId)
+  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null)
   // 1024px 미만에서 방 화면이 열려 있는지. 닫혀 있으면 방을 그리지 않아 보지 않은 방을 읽음 처리하지 않는다
-  const [roomOpen, setRoomOpen] = useState(requestedRoomId !== null)
+  const [roomOpen, setRoomOpen] = useState(false)
   const isWide = useIsWide()
-  const showTimeline = isWide || roomOpen
   const [sortOrder, setSortOrder] = useState<RoomSortOrder>('latest')
   const setFullPageViewingRoomId = useFloatingChatStore((s) => s.setFullPageViewingRoomId)
 
@@ -128,7 +127,13 @@ export default function WorkspaceChatPage() {
     return copy
   }, [displayRooms, sortOrder])
 
-  const selectedRoom = displayRooms.find((room) => room.id === selectedRoomId) ?? sortedRooms[0]
+  const validRequestedRoom =
+    requestedRoomId !== null
+      ? (displayRooms.find((room) => room.id === requestedRoomId) ?? null)
+      : null
+  const showTimeline = isWide || roomOpen || validRequestedRoom !== null
+  const selectedRoom =
+    validRequestedRoom ?? displayRooms.find((room) => room.id === selectedRoomId) ?? sortedRooms[0]
   const activeRoomId = selectedRoom?.id ?? null
 
   const messagesQuery = useChatMessages(activeRoomId)
@@ -191,7 +196,15 @@ export default function WorkspaceChatPage() {
     }
   }, [activeRoomId, latestMessageId, markLatestAsRead])
 
+  const clearRequestedRoomParam = () => {
+    if (!searchParams.has('roomId')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('roomId')
+    setSearchParams(next, { replace: true })
+  }
+
   const handleSelectRoom = (roomId: number) => {
+    clearRequestedRoomParam()
     setSelectedRoomId(roomId)
     setRoomOpen(true)
   }
@@ -242,6 +255,7 @@ export default function WorkspaceChatPage() {
   const handleStartDirectChat = (targetMember: TeamMember) => {
     openDirectChatMutation.mutate(targetMember.id, {
       onSuccess: (data) => {
+        clearRequestedRoomParam()
         setSelectedRoomId(data.roomId)
         setRoomOpen(true)
         setDrawerOpen(false)
@@ -318,7 +332,14 @@ export default function WorkspaceChatPage() {
           onReachBottom={handleReachBottom}
           onDismissAutoAlert={() => setShowAutoAlert(false)}
           onOpenSettings={() => setDrawerOpen(true)}
-          onBack={isWide ? undefined : () => setRoomOpen(false)}
+          onBack={
+            isWide
+              ? undefined
+              : () => {
+                  clearRequestedRoomParam()
+                  setRoomOpen(false)
+                }
+          }
           onSendMessage={handleSendMessage}
           onValidationError={showToast}
         />
