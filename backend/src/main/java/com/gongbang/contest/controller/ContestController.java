@@ -10,8 +10,10 @@ import com.gongbang.contest.service.ContestQueryService;
 import com.gongbang.contest.service.ContestViewCookie;
 import com.gongbang.global.common.ApiResponse;
 import com.gongbang.global.common.PageResponse;
+import java.time.Duration;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -64,10 +66,12 @@ public class ContestController {
                 .body(ApiResponse.success(view.detail()));
     }
 
-    /** MAIN-05 */
+    /** MAIN-05: 분야 목록은 사용자와 무관하고 거의 바뀌지 않으므로 짧은 공개 캐시를 허용한다 (#201 E1). */
     @GetMapping("/api/categories")
-    public ApiResponse<List<CategoryResponse>> getCategories() {
-        return ApiResponse.success(contestQueryService.getCategories());
+    public ResponseEntity<ApiResponse<List<CategoryResponse>>> getCategories() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePublic())
+                .body(ApiResponse.success(contestQueryService.getCategories()));
     }
 
     /** 비로그인이면 null */
