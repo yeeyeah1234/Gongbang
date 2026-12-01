@@ -224,9 +224,10 @@ export function EventFormModal({
           </p>
         </div>
 
-        {/* TODO(정진우): 일정 알림(CAL-07) 예약이 연결되어야 아래 문구대로 알림이 간다 */}
+        {/* CAL-07 일정 알림 안내 */}
         <p className="shrink-0 text-small text-text-sub">
-          저장하면 팀원 전체에게 시작 24시간 전에 알림이 가요.
+          저장하면 팀원에게 바로 알림이 가고, 시작 24시간 전(종일 일정은 전날 오전 9시)에 한 번 더
+          알려요.
         </p>
       </div>
     </Modal>
