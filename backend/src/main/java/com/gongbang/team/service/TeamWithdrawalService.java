@@ -8,6 +8,8 @@ import com.gongbang.post.service.PostCommandService;
 import com.gongbang.team.domain.TeamRole;
 import com.gongbang.team.repository.TeamMemberRepository;
 import com.gongbang.team.repository.TeamRepository;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -26,16 +28,19 @@ public class TeamWithdrawalService {
     private final TeamLeaveService leave;
     private final MemberLifecycleService lifecycle;
 
-    public record Plan(Member member, List<Long> teamIds) {}
+    public record Plan(Member member, List<Long> teamIds, List<Long> postIds) {}
 
     public Plan prepare(Long memberId) {
         var before = teams.findWithdrawalTeams(memberId);
-        before.stream()
-                .map(TeamRepository.ActiveTeamMeta::getPostId)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .sorted()
-                .forEach(posts::lockForWithdrawal);
+        var postIds =
+                java.util.stream.Stream.concat(
+                                before.stream().map(TeamRepository.ActiveTeamMeta::getPostId),
+                                posts.findPostIdsForWithdrawal(memberId).stream())
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .sorted()
+                        .toList();
+        postIds.forEach(posts::lockForWithdrawal);
         var locked = new HashSet<Long>();
         for (var meta : before) {
             if (teams.findByIdForUpdate(meta.getId()).isPresent()) locked.add(meta.getId());
@@ -54,10 +59,14 @@ public class TeamWithdrawalService {
                 throw new BusinessException(ErrorCode.LEADER_CANNOT_WITHDRAW);
         }
         return new Plan(
-                member, current.stream().map(TeamRepository.ActiveTeamMeta::getId).toList());
+                member,
+                current.stream().map(TeamRepository.ActiveTeamMeta::getId).toList(),
+                postIds);
     }
 
     public void leaveAll(Plan plan) {
         for (Long teamId : plan.teamIds()) leave.leaveTeam(teamId, plan.member().getId());
+        posts.cleanUpForWithdrawal(
+                plan.member().getId(), plan.postIds(), LocalDateTime.now(ZoneId.of("Asia/Seoul")));
     }
 }

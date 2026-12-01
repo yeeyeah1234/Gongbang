@@ -74,10 +74,12 @@ class AccountWithdrawalMysqlTest {
             jdbcTemplate.update("DELETE FROM team WHERE id = ?", teamId);
         }
         for (Long postId : postIds) {
+            jdbcTemplate.update("DELETE FROM application WHERE post_id = ?", postId);
             jdbcTemplate.update("DELETE FROM team_invitation WHERE post_id = ?", postId);
             jdbcTemplate.update("DELETE FROM recruit_post WHERE id = ?", postId);
         }
         for (Long memberId : memberIds) {
+            jdbcTemplate.update("DELETE FROM notification WHERE receiver_id = ?", memberId);
             jdbcTemplate.update("DELETE FROM member WHERE id = ?", memberId);
         }
     }
@@ -99,6 +101,53 @@ class AccountWithdrawalMysqlTest {
         long id = keyHolder.getKey().longValue();
         memberIds.add(id);
         return id;
+    }
+
+    @Test
+    void withdrawalDeletesPendingApplicationAndClosesOwnedPostWithoutTeam() {
+        long member = createMember(), other = createMember();
+        long ownedPost = createPost(member, 3, 1, "RECRUITING");
+        long otherPost = createPost(other, 3, 1, "RECRUITING");
+        jdbcTemplate.update(
+                "INSERT INTO application(post_id, applicant_id) VALUES (?, ?)", otherPost, member);
+        jdbcTemplate.update(
+                "INSERT INTO application(post_id, applicant_id) VALUES (?, ?)", ownedPost, other);
+
+        withdraw(member);
+
+        assertThat(status(member)).isEqualTo("WITHDRAWN");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM application WHERE post_id=? AND applicant_id=?",
+                                Integer.class,
+                                otherPost,
+                                member))
+                .isZero();
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT status FROM recruit_post WHERE id=?",
+                                String.class,
+                                ownedPost))
+                .isEqualTo("COMPLETED");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT status FROM recruit_post WHERE id=?",
+                                String.class,
+                                otherPost))
+                .isEqualTo("RECRUITING");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT status FROM application WHERE post_id=? AND applicant_id=?",
+                                String.class,
+                                ownedPost,
+                                other))
+                .isEqualTo("REJECTED");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM notification WHERE receiver_id=? AND type='APPLY_REJECTED'",
+                                Integer.class,
+                                other))
+                .isEqualTo(1);
     }
 
     private long createPost(long authorId, int targetCount, int currentCount, String status) {
