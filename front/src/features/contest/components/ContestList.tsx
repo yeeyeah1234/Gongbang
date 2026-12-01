@@ -51,8 +51,15 @@ function ContestListSkeleton() {
 
 // MAIN-01 공모전 목록 + MAIN-03 ① 로딩·빈 화면. 아래로 내리면 다음 20개를 불러온다(무한 스크롤).
 export function ContestList({ sort, category, onToast }: ContestListProps) {
-  const { data, isPending, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useContestList({ sort, category })
+  const {
+    data,
+    isPending,
+    isError,
+    isPlaceholderData,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useContestList({ sort, category })
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -86,7 +93,7 @@ export function ContestList({ sort, category, onToast }: ContestListProps) {
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 md:gap-6 xl:grid-cols-4">
         {contests.map((contest) => (
           <li key={contest.contestId}>
-            <ContestCard contest={contest} onToast={onToast} />
+            <ContestCard contest={contest} onToast={onToast} bookmarkDisabled={isPlaceholderData} />
           </li>
         ))}
       </ul>

@@ -9,18 +9,28 @@ export function useIsLoggedIn() {
   return useAuthIsLoggedIn()
 }
 
-// MAIN-06 ③: 북마크 표시(isBookmarked)는 로그인 여부에 따라 달라서, 쿼리 키에 넣어 로그인·로그아웃 때 다시 부른다.
-// 새로 고침 직후 로그인 복원(AuthBootstrap)이 끝나기 전에 비회원으로 먼저 부르지 않도록 ready까지 기다린다.
-export type Viewer = 'member' | 'guest'
+// MAIN-06 ③: 북마크 표시(isBookmarked)는 로그인 계정별로 달라서, 쿼리 키에 viewer(member:{id}/guest)를 넣어 전환 시 분리한다 (#203).
+// ready는 로그인 복원(AuthBootstrap) 완료 여부다. 상세 조회처럼 중복 호출을 피해야 하는 곳만 ready를 기다린다 (#201 D5).
+export type Viewer = 'guest' | 'member' | `member:${number}`
 
 export function useViewer() {
   const isLoggedIn = useAuthIsLoggedIn()
+  const memberId = useAuthStore((state) => state.member?.memberId ?? null)
   const ready = useAuthStore((state) => state.initialized)
-  return { viewer: (isLoggedIn ? 'member' : 'guest') as Viewer, ready }
+  // 로그인 복원(!ready) 중 아직 memberId를 모를 때는 guest를 유지해 중간 'member' 요청을 건너뛴다 (#203)
+  const viewer: Viewer =
+    !isLoggedIn || (memberId === null && !ready)
+      ? 'guest'
+      : memberId != null
+        ? `member:${memberId}`
+        : 'member'
+  return { viewer, ready }
 }
 
 // MAIN-01 ③: 한 번에 20개씩
 const CONTEST_PAGE_SIZE = 20
+// #201 D7: 공모전 목록은 새벽 정기 수집 위주라 1분간 캐시를 재사용한다 (북마크는 아래 낙관적 업데이트로 즉시 반영)
+const CONTEST_LIST_STALE_TIME_MS = 60_000
 
 export const contestKeys = {
   all: ['contests'] as const,
@@ -30,11 +40,11 @@ export const contestKeys = {
 }
 
 // MAIN-01 ①: 메인은 진행 중인 공모전만 (status=active)
+// #201 D5·D7: 토큰 갱신을 기다리지 않고 먼저 조회한다. 같은 조건에서 guest → member로 전환될 때만 이전 목록을 유지한다.
 export function useContestList(filter: { sort: ContestSort; category?: string }) {
-  const { viewer, ready } = useViewer()
+  const { viewer } = useViewer()
   return useInfiniteQuery({
     queryKey: contestKeys.list(filter, viewer),
-    enabled: ready,
     queryFn: ({ pageParam }) =>
       fetchContests({
         status: 'active',
@@ -45,6 +55,17 @@ export function useContestList(filter: { sort: ContestSort; category?: string })
       }),
     initialPageParam: 0,
     getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
+    staleTime: CONTEST_LIST_STALE_TIME_MS,
+    placeholderData: (previousData, previousQuery) => {
+      if (!previousQuery || viewer === 'guest') return undefined
+      const [, scope, prevFilter, prevViewer] = previousQuery.queryKey as ReturnType<
+        typeof contestKeys.list
+      >
+      if (scope !== 'list' || (prevViewer !== 'guest' && prevViewer !== 'member')) return undefined
+      return prevFilter.sort === filter.sort && prevFilter.category === filter.category
+        ? previousData
+        : undefined
+    },
   })
 }
 

@@ -38,17 +38,24 @@ function errorMessageOf(error: unknown) {
 function ContestGrid({
   contests,
   highlight,
+  bookmarkDisabled,
   onToast,
 }: {
   contests: ContestCardItem[]
   highlight?: string
+  bookmarkDisabled?: boolean
   onToast: (message: string) => void
 }) {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 md:gap-6 xl:grid-cols-4">
       {contests.map((contest) => (
         <li key={contest.contestId}>
-          <ContestCard contest={contest} highlight={highlight} onToast={onToast} />
+          <ContestCard
+            contest={contest}
+            highlight={highlight}
+            bookmarkDisabled={bookmarkDisabled}
+            onToast={onToast}
+          />
         </li>
       ))}
     </ul>
@@ -57,7 +64,7 @@ function ContestGrid({
 
 // SRCH-02 ④: 결과가 없으면 안내 문구와 최근 인기 공모전을 추천한다
 function NoResults({ keyword, onToast }: { keyword: string; onToast: (message: string) => void }) {
-  const { data: popular = [] } = usePopularContests(true)
+  const { data: popular = [], isPlaceholderData } = usePopularContests(true)
   return (
     <div>
       <p className="py-12 text-center text-body text-text-sub">
@@ -66,7 +73,7 @@ function NoResults({ keyword, onToast }: { keyword: string; onToast: (message: s
       {popular.length > 0 && (
         <section>
           <h2 className="mb-6 text-heading font-bold">최근 인기 공모전</h2>
-          <ContestGrid contests={popular} onToast={onToast} />
+          <ContestGrid contests={popular} bookmarkDisabled={isPlaceholderData} onToast={onToast} />
         </section>
       )}
     </div>
@@ -86,8 +93,16 @@ function SearchResults({
   includeClosed: boolean
   onToast: (message: string) => void
 }) {
-  const { data, isPending, isError, error, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useSearch({ keyword, type, sort, includeClosed })
+  const {
+    data,
+    isPending,
+    isError,
+    error,
+    isPlaceholderData,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useSearch({ keyword, type, sort, includeClosed })
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   // 아래로 내리면 다음 20개를 불러온다 (메인 목록과 같은 방식)
@@ -137,7 +152,12 @@ function SearchResults({
           count={data.pages[0].contests.totalCount}
           hidden={type === 'contest'}
         >
-          <ContestGrid contests={contests} highlight={keyword} onToast={onToast} />
+          <ContestGrid
+            contests={contests}
+            highlight={keyword}
+            bookmarkDisabled={isPlaceholderData}
+            onToast={onToast}
+          />
         </ResultSection>
       )}
       {posts.length > 0 && (
