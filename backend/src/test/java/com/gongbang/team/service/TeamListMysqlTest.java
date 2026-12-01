@@ -8,6 +8,7 @@ import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,13 +35,11 @@ import org.springframework.jdbc.support.KeyHolder;
 @EnabledIfEnvironmentVariable(named = "TEST_DATASOURCE_URL", matches = ".*_test.*")
 class TeamListMysqlTest {
 
-    private static final long LEADER_ID = 940_001L;
-    private static final long MEMBER_ID = 940_002L;
-
     @Autowired private TeamService teamService;
     @Autowired private TeamListService teamListService;
     @Autowired private JdbcTemplate jdbcTemplate;
 
+    private final List<Long> memberIds = new ArrayList<>();
     private final List<Long> postIds = new ArrayList<>();
     private final List<Long> teamIds = new ArrayList<>();
 
@@ -53,9 +52,31 @@ class TeamListMysqlTest {
         for (Long postId : postIds) {
             jdbcTemplate.update("DELETE FROM recruit_post WHERE id = ?", postId);
         }
+        for (Long memberId : memberIds) {
+            jdbcTemplate.update("DELETE FROM member WHERE id = ?", memberId);
+        }
     }
 
-    private long externalPost(String title, LocalDate extDeadline) {
+    private long createMember() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(
+                connection -> {
+                    PreparedStatement ps =
+                            connection.prepareStatement(
+                                    "INSERT INTO member (email, nickname) VALUES (?, ?)",
+                                    Statement.RETURN_GENERATED_KEYS);
+                    ps.setString(1, "teamlist-" + suffix + "@test.local");
+                    ps.setString(2, "tl" + suffix);
+                    return ps;
+                },
+                keyHolder);
+        long id = keyHolder.getKey().longValue();
+        memberIds.add(id);
+        return id;
+    }
+
+    private long externalPost(long authorId, String title, LocalDate extDeadline) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(
                 connection -> {
@@ -68,7 +89,7 @@ class TeamListMysqlTest {
                                             + " 'PLANNING'), ?, '목록 테스트 모집글', '내용', 3,"
                                             + " '2026-11-01', '2099-12-01')",
                                     Statement.RETURN_GENERATED_KEYS);
-                    ps.setLong(1, LEADER_ID);
+                    ps.setLong(1, authorId);
                     ps.setString(2, title);
                     ps.setObject(3, extDeadline);
                     return ps;
@@ -79,8 +100,10 @@ class TeamListMysqlTest {
         return id;
     }
 
-    private long team(String contestTitle, LocalDate deadline, String name) {
-        long id = teamService.createTeam(externalPost(contestTitle, deadline), name, LEADER_ID);
+    private long team(long leaderId, String contestTitle, LocalDate deadline, String name) {
+        long id =
+                teamService.createTeam(
+                        externalPost(leaderId, contestTitle, deadline), name, leaderId);
         teamIds.add(id);
         return id;
     }
@@ -88,17 +111,20 @@ class TeamListMysqlTest {
     @Test
     @DisplayName("현재 팀원인 팀만, 공모전명·마감일·팀장 여부·팀원을 채운다")
     void 현재_팀원인_팀만() {
-        long joined = team("외부 공모전", LocalDate.of(2099, 12, 5), "같이팀");
-        teamService.addMember(joined, MEMBER_ID);
-        long left = team("나간 공모전", LocalDate.of(2099, 12, 6), "나간팀");
-        teamService.addMember(left, MEMBER_ID);
+        long leaderId = createMember();
+        long memberId = createMember();
+
+        long joined = team(leaderId, "외부 공모전", LocalDate.of(2099, 12, 5), "같이팀");
+        teamService.addMember(joined, memberId);
+        long left = team(leaderId, "나간 공모전", LocalDate.of(2099, 12, 6), "나간팀");
+        teamService.addMember(left, memberId);
         jdbcTemplate.update(
                 "UPDATE team_member SET left_at = NOW(), leave_type = 'LEFT'"
                         + " WHERE team_id = ? AND member_id = ?",
                 left,
-                MEMBER_ID);
+                memberId);
 
-        List<MyTeamResponse> mine = teamListService.getMyTeams(MEMBER_ID);
+        List<MyTeamResponse> mine = teamListService.getMyTeams(memberId);
 
         assertThat(mine).extracting(MyTeamResponse::teamId).containsExactly(joined);
         MyTeamResponse card = mine.get(0);
@@ -110,10 +136,10 @@ class TeamListMysqlTest {
         assertThat(card.memberCount()).isEqualTo(2);
         assertThat(card.members())
                 .extracting(MyTeamResponse.Member::memberId)
-                .containsExactly(LEADER_ID, MEMBER_ID);
+                .containsExactly(leaderId, memberId);
         assertThat(card.lastActivityAt()).isNotNull();
 
-        assertThat(teamListService.getMyTeams(LEADER_ID))
+        assertThat(teamListService.getMyTeams(leaderId))
                 .extracting(MyTeamResponse::isLeader)
                 .containsOnly(true);
     }
