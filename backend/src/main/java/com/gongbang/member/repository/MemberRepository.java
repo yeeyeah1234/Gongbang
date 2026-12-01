@@ -20,10 +20,11 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
                     + " from Member m where m.id in :ids and m.status = com.gongbang.member.domain.MemberStatus.ACTIVE")
     List<ApplicantProfile> findActiveApplicantProfiles(@Param("ids") Collection<Long> ids);
 
+    /** 가입은 상태만 확인한다. FK 공유 잠금과 호환되며 탈퇴의 배타 잠금은 계속 막는다 (#191). */
     @Query(
-            value = "SELECT status FROM member WHERE id IN (:ids) ORDER BY id FOR UPDATE",
+            value = "SELECT status FROM member WHERE id IN (:ids) ORDER BY id FOR SHARE",
             nativeQuery = true)
-    List<String> findStatusesForUpdate(@Param("ids") Collection<Long> ids);
+    List<String> findStatusesForShare(@Param("ids") Collection<Long> ids);
 
     Optional<Member> findByEmail(String email);
 

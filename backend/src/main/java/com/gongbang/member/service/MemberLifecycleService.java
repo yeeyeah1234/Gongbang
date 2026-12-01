@@ -23,7 +23,7 @@ public class MemberLifecycleService {
     public void lockActiveMembers(Collection<Long> ids) {
         var sorted = ids.stream().distinct().sorted().toList();
         if (sorted.isEmpty()) return;
-        var statuses = members.findStatusesForUpdate(sorted);
+        var statuses = members.findStatusesForShare(sorted);
         if (statuses.size() != sorted.size()
                 || statuses.stream().anyMatch(s -> !"ACTIVE".equals(s)))
             throw new BusinessException(ErrorCode.INVALID_INPUT, "탈퇴한 회원은 팀에 참여할 수 없어요.");
