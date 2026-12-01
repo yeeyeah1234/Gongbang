@@ -411,6 +411,7 @@ class CalendarMysqlTest {
     @Test
     @DisplayName("지원 수락처럼 READ COMMITTED 트랜잭션에서 팀을 만든 직후 불러도 생성된다 (TeamJoinService 경로)")
     void 같은_트랜잭션에서_만든_팀에도_생성된다() {
+        long leaderId = member();
         long postId = servicePost(contest(LocalDate.of(2026, 12, 20)));
         TransactionTemplate tx = new TransactionTemplate(transactionManager);
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -418,7 +419,7 @@ class CalendarMysqlTest {
         Long teamId =
                 tx.execute(
                         status -> {
-                            Long id = teamService.createTeam(postId, "수락 경로팀", AUTHOR_ID);
+                            Long id = teamService.createTeam(postId, "수락 경로팀", leaderId);
                             calendarService.upsertAutoEvent(id);
                             return id;
                         });
