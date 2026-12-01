@@ -12,6 +12,10 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
     /** 삭제되지 않은 문서. 없거나 삭제됐으면 빈 값 (둘 다 404). */
     Optional<Document> findByIdAndDeletedAtIsNull(Long id);
 
+    /** DOC-15 복제: 잠금할 팀 ID만 먼저 읽는다. 없거나 삭제됐으면 빈 값 (404). */
+    @Query("select d.teamId from Document d where d.id = :id and d.deletedAt is null")
+    Optional<Long> findTeamIdByIdAndDeletedAtIsNull(@Param("id") Long id);
+
     /** DOC-02 50개 제한: 팀의 삭제되지 않은 문서 수. 팀 행을 잠근 트랜잭션 안에서 부른다 (AGENTS.md 7). */
     long countByTeamIdAndDeletedAtIsNull(Long teamId);
 

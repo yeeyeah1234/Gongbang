@@ -7,8 +7,9 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
- * DOC-08·DOC-10: 문서 본문(content, LONGBLOB) 읽기·쓰기. {@link Document} 엔티티는 본문을 매핑하지 않으므로 native 쿼리로만
- * 다룬다. 동기화 서버용 internal API({@code DocumentSyncService})만 부른다.
+ * DOC-08·DOC-10·DOC-15: 문서 본문(content, LONGBLOB) 읽기·쓰기·복사. {@link Document} 엔티티는 본문을 매핑하지 않으므로
+ * native 쿼리로만 다룬다. 동기화 서버용 internal API({@code DocumentSyncService})와 문서 복제({@code
+ * DocumentService})가 부른다.
  */
 public interface DocumentContentRepository extends Repository<Document, Long> {
 
@@ -33,4 +34,15 @@ public interface DocumentContentRepository extends Repository<Document, Long> {
             @Param("id") Long id,
             @Param("content") byte[] content,
             @Param("editorId") Long editorId);
+
+    /** DOC-15 복제: 원본 문서의 content(LONGBLOB)를 새 문서로 그대로 복사한다. 원본이 NULL이면 NULL로 남는다. */
+    @Modifying
+    @Query(
+            value =
+                    "UPDATE document target"
+                            + " JOIN document source ON source.id = :sourceId"
+                            + " SET target.content = source.content"
+                            + " WHERE target.id = :targetId",
+            nativeQuery = true)
+    int copyContent(@Param("targetId") Long targetId, @Param("sourceId") Long sourceId);
 }

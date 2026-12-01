@@ -19,6 +19,7 @@ import com.gongbang.workspace.document.domain.Document;
 import com.gongbang.workspace.document.domain.DocumentChangeType;
 import com.gongbang.workspace.document.domain.DocumentChangedEvent;
 import com.gongbang.workspace.document.dto.DocumentTitleResponse;
+import com.gongbang.workspace.document.repository.DocumentContentRepository;
 import com.gongbang.workspace.document.repository.DocumentRepository;
 import java.util.List;
 import java.util.Optional;
@@ -35,8 +36,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionOperations;
 
-/** 50개 제한·제목 규칙·삭제 권한·삭제된 문서 404·이벤트를 본다. 실제 저장·정렬·동시 생성은 DocumentMysqlTest에서 본다. */
+/** 50개 제한·제목 규칙·복제·삭제 권한·삭제된 문서 404·이벤트를 본다. 실제 저장·정렬·동시 생성·복제는 DocumentMysqlTest에서 본다. */
 @ExtendWith(MockitoExtension.class)
 class DocumentServiceTest {
 
@@ -45,8 +47,10 @@ class DocumentServiceTest {
     private static final Long OTHER_ID = 20L;
     private static final Long LEADER_ID = 30L;
     private static final Long DOCUMENT_ID = 500L;
+    private static final Long COPIED_DOCUMENT_ID = 501L;
 
     @Mock private DocumentRepository documentRepository;
+    @Mock private DocumentContentRepository documentContentRepository;
     @Mock private TeamMemberService teamMemberService;
     @Mock private TeamService teamService;
     @Mock private ApplicationEventPublisher eventPublisher;
@@ -57,7 +61,12 @@ class DocumentServiceTest {
     void setUp() {
         documentService =
                 new DocumentService(
-                        documentRepository, teamMemberService, teamService, eventPublisher);
+                        documentRepository,
+                        documentContentRepository,
+                        teamMemberService,
+                        teamService,
+                        eventPublisher,
+                        TransactionOperations.withoutTransaction());
     }
 
     // ---------- 준비 ----------
@@ -341,5 +350,146 @@ class DocumentServiceTest {
         assertErrorCode(
                 () -> documentService.delete(AUTHOR_ID, DOCUMENT_ID), ErrorCode.RESOURCE_NOT_FOUND);
         verifyNoInteractions(teamMemberService, eventPublisher);
+    }
+
+    // ---------- 복제 (DOC-15) ----------
+
+    private void givenSaveAndFlushAssignsCopiedId() {
+        when(documentRepository.saveAndFlush(any(Document.class)))
+                .thenAnswer(
+                        invocation -> {
+                            Document saved = invocation.getArgument(0);
+                            ReflectionTestUtils.setField(saved, "id", COPIED_DOCUMENT_ID);
+                            return saved;
+                        });
+    }
+
+    @Test
+    @DisplayName("복제: 팀 행을 잠근 뒤 원본 재확인·50개 확인·본문 복사·CREATED 발행하고 작성자·수정자는 복제한 사람이다")
+    void 복제_성공() {
+        Document source = Document.create(TEAM_ID, AUTHOR_ID, "회의록");
+        ReflectionTestUtils.setField(source, "id", DOCUMENT_ID);
+        when(documentRepository.findTeamIdByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.of(TEAM_ID));
+        when(documentRepository.findByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.of(source));
+        when(documentRepository.countByTeamIdAndDeletedAtIsNull(TEAM_ID)).thenReturn(49L);
+        givenSaveAndFlushAssignsCopiedId();
+
+        DocumentTitleResponse response = documentService.copy(OTHER_ID, DOCUMENT_ID);
+
+        assertThat(response).isEqualTo(new DocumentTitleResponse(COPIED_DOCUMENT_ID, "회의록 (복사본)"));
+        ArgumentCaptor<Document> captor = ArgumentCaptor.forClass(Document.class);
+        verify(documentRepository).saveAndFlush(captor.capture());
+        Document saved = captor.getValue();
+        assertThat(saved.getTeamId()).isEqualTo(TEAM_ID);
+        assertThat(saved.getTitle()).isEqualTo("회의록 (복사본)");
+        assertThat(saved.getCreatedBy()).isEqualTo(OTHER_ID);
+        assertThat(saved.getUpdatedBy()).isEqualTo(OTHER_ID);
+        assertThat(saved.isDeleted()).isFalse();
+        assertThat(capturePublished())
+                .isEqualTo(
+                        new DocumentChangedEvent(
+                                TEAM_ID, COPIED_DOCUMENT_ID, DocumentChangeType.CREATED));
+
+        InOrder order =
+                inOrder(
+                        teamService,
+                        teamMemberService,
+                        documentRepository,
+                        documentContentRepository);
+        order.verify(documentRepository).findTeamIdByIdAndDeletedAtIsNull(DOCUMENT_ID);
+        order.verify(teamService).lockTeam(TEAM_ID);
+        order.verify(teamMemberService).requireMember(TEAM_ID, OTHER_ID);
+        order.verify(documentRepository).findByIdAndDeletedAtIsNull(DOCUMENT_ID);
+        order.verify(documentRepository).countByTeamIdAndDeletedAtIsNull(TEAM_ID);
+        order.verify(documentRepository).saveAndFlush(any(Document.class));
+        order.verify(documentContentRepository).copyContent(COPIED_DOCUMENT_ID, DOCUMENT_ID);
+    }
+
+    @Test
+    @DisplayName("복제: 원본이 없거나 이미 삭제됐으면 404 RESOURCE_NOT_FOUND (잠금 전에 차단)")
+    void 복제_없는_문서_404() {
+        when(documentRepository.findTeamIdByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.empty());
+
+        assertErrorCode(
+                () -> documentService.copy(AUTHOR_ID, DOCUMENT_ID), ErrorCode.RESOURCE_NOT_FOUND);
+        verifyNoInteractions(
+                teamService, teamMemberService, documentContentRepository, eventPublisher);
+    }
+
+    @Test
+    @DisplayName("복제: 잠금을 기다리는 사이에 원본이 삭제됐으면 잠금 뒤 재확인에서 404 RESOURCE_NOT_FOUND")
+    void 복제_잠금_직전_삭제되면_404() {
+        when(documentRepository.findTeamIdByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.of(TEAM_ID));
+        when(documentRepository.findByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.empty());
+
+        assertErrorCode(
+                () -> documentService.copy(AUTHOR_ID, DOCUMENT_ID), ErrorCode.RESOURCE_NOT_FOUND);
+        verify(teamService).lockTeam(TEAM_ID);
+        verify(teamMemberService).requireMember(TEAM_ID, AUTHOR_ID);
+        verify(documentRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(documentContentRepository, eventPublisher);
+    }
+
+    @Test
+    @DisplayName("복제: 팀원이 아니면 403 NOT_TEAM_MEMBER, 저장·복사·발행하지 않는다")
+    void 복제_팀원_아니면_403() {
+        when(documentRepository.findTeamIdByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.of(TEAM_ID));
+        doThrow(new BusinessException(ErrorCode.NOT_TEAM_MEMBER))
+                .when(teamMemberService)
+                .requireMember(TEAM_ID, OTHER_ID);
+
+        assertErrorCode(
+                () -> documentService.copy(OTHER_ID, DOCUMENT_ID), ErrorCode.NOT_TEAM_MEMBER);
+        verify(teamService).lockTeam(TEAM_ID);
+        verify(documentRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(documentContentRepository, eventPublisher);
+    }
+
+    @Test
+    @DisplayName("복제: 이미 50개면 409 DOCUMENT_LIMIT, 저장·복사·발행하지 않는다")
+    void 복제_50개면_409() {
+        Document source = Document.create(TEAM_ID, AUTHOR_ID, "회의록");
+        ReflectionTestUtils.setField(source, "id", DOCUMENT_ID);
+        when(documentRepository.findTeamIdByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.of(TEAM_ID));
+        when(documentRepository.findByIdAndDeletedAtIsNull(DOCUMENT_ID))
+                .thenReturn(Optional.of(source));
+        when(documentRepository.countByTeamIdAndDeletedAtIsNull(TEAM_ID)).thenReturn(50L);
+
+        assertErrorCode(
+                () -> documentService.copy(AUTHOR_ID, DOCUMENT_ID), ErrorCode.DOCUMENT_LIMIT);
+        verify(documentRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(documentContentRepository, eventPublisher);
+    }
+
+    @Test
+    @DisplayName("복제 제목: 50자를 넘으면 코드포인트 기준으로 원본을 자르고 「 (복사본)」을 남긴다")
+    void 복제_제목_자르기() {
+        assertThat(DocumentService.buildCopyTitle("회의록")).isEqualTo("회의록 (복사본)");
+
+        String fortyFour = "가".repeat(44);
+        assertThat(DocumentService.buildCopyTitle(fortyFour)).isEqualTo(fortyFour + " (복사본)");
+
+        String fortyNine = "가".repeat(49);
+        String copied49 = DocumentService.buildCopyTitle(fortyNine);
+        assertThat(copied49).isEqualTo(fortyFour + " (복사본)");
+        assertThat(copied49.codePointCount(0, copied49.length())).isEqualTo(50);
+
+        String fifty = "가".repeat(50);
+        String copied50 = DocumentService.buildCopyTitle(fifty);
+        assertThat(copied50).isEqualTo(fortyFour + " (복사본)");
+        assertThat(copied50.codePointCount(0, copied50.length())).isEqualTo(50);
+
+        // 이모지(서로게이트 페어)는 1 코드포인트로 세며 중간이 깨지지 않는다
+        String fiftyEmojis = "😀".repeat(50);
+        String copiedEmojis = DocumentService.buildCopyTitle(fiftyEmojis);
+        assertThat(copiedEmojis).isEqualTo("😀".repeat(44) + " (복사본)");
+        assertThat(copiedEmojis.codePointCount(0, copiedEmojis.length())).isEqualTo(50);
     }
 }

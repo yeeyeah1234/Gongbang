@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useWorkspace } from '../context'
 import { workspaceKeys } from '../hooks'
-import { createDocument, deleteDocument, fetchDocuments, renameDocument } from './api'
+import { copyDocument, createDocument, deleteDocument, fetchDocuments, renameDocument } from './api'
 import type { DocumentListItem } from './types'
 
 export const documentKeys = {
@@ -32,6 +32,18 @@ export function useCreateDocument() {
   const refresh = useRefreshDocuments(teamId)
   return useMutation({
     mutationFn: () => createDocument(teamId),
+    networkMode: 'always',
+    onSuccess: () => {
+      void refresh()
+    },
+  })
+}
+
+export function useCopyDocument() {
+  const { teamId } = useWorkspace()
+  const refresh = useRefreshDocuments(teamId)
+  return useMutation({
+    mutationFn: copyDocument,
     networkMode: 'always',
     onSuccess: () => {
       void refresh()

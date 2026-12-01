@@ -20,6 +20,13 @@ export async function createDocument(teamId: number) {
   ).data.data
 }
 
+// DOC-15 문서 복제. 50개 초과 시 409 DOCUMENT_LIMIT
+export async function copyDocument(documentId: number) {
+  return (
+    await apiClient.post<ApiResponse<DocumentTitleResponse>>(`/api/documents/${documentId}/copy`)
+  ).data.data
+}
+
 // DOC-03 문서 이름 바꾸기
 export async function renameDocument(documentId: number, body: DocumentRenameRequest) {
   return (

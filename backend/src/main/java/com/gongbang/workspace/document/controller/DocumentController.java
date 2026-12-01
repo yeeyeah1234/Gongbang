@@ -20,8 +20,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 팀 문서 API (DOC-01~04). 캘린더처럼 목록·생성은 팀 기준(/teams/{teamId}), 문서 하나는 /documents/{documentId}로 다룬다. 값
- * 검증과 권한 확인은 service가 한다 (목록·생성·이름 변경 = 팀원, 삭제 = 작성자 또는 팀장). 본문은 동기화 서버가 /internal API로 다룬다.
+ * 팀 문서 API (DOC-01~04, DOC-15). 캘린더처럼 목록·생성은 팀 기준(/teams/{teamId}), 문서 하나는 /documents/{documentId}로
+ * 다룬다. 값 검증과 권한 확인은 service가 한다 (목록·생성·복제·이름 변경 = 팀원, 삭제 = 작성자 또는 팀장). 본문은 동기화 서버가 /internal API로
+ * 다룬다.
  */
 @RestController
 @RequiredArgsConstructor
@@ -42,6 +43,13 @@ public class DocumentController {
     public ApiResponse<DocumentTitleResponse> create(
             @AuthenticationPrincipal LoginMember me, @PathVariable Long teamId) {
         return ApiResponse.success(documentService.create(me.getMemberId(), teamId));
+    }
+
+    /** DOC-15 복제 (제목·본문 복사, 작성자·수정자는 요청자). */
+    @PostMapping("/api/documents/{documentId}/copy")
+    public ApiResponse<DocumentTitleResponse> copy(
+            @AuthenticationPrincipal LoginMember me, @PathVariable Long documentId) {
+        return ApiResponse.success(documentService.copy(me.getMemberId(), documentId));
     }
 
     /** DOC-03 이름 변경. */

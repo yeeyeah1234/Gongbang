@@ -11,6 +11,7 @@ import { DocumentEditorPane } from '../features/workspace/document/components/Do
 import { DocumentEmptyState } from '../features/workspace/document/components/DocumentEmptyState'
 import {
   documentKeys,
+  useCopyDocument,
   useCreateDocument,
   useDeleteDocument,
   useDocumentList,
@@ -19,6 +20,7 @@ import {
 } from '../features/workspace/document/hooks'
 import { readLastDocumentId, writeLastDocumentId } from '../features/workspace/document/lastOpened'
 import type { DocumentListItem } from '../features/workspace/document/types'
+import type { DocumentSaveState } from '../features/workspace/document/useDocumentSync'
 import { workspaceKeys } from '../features/workspace/hooks'
 import { NoticeConfirmModal } from '../features/workspace/notice/components/NoticeConfirmModal'
 import { NoticeError, NoticeSkeleton } from '../features/workspace/notice/components/NoticeStates'
@@ -33,6 +35,8 @@ import { useTimedToast } from '../hooks/useTimedToast'
 
 const DOCUMENT_LIMIT_MESSAGE = '문서는 50개까지 만들 수 있어요'
 const CREATE_FAILED_MESSAGE = '문서를 만들지 못했어요. 잠시 후 다시 시도해 주세요'
+const COPY_FAILED_MESSAGE = '문서를 복제하지 못했어요. 잠시 후 다시 시도해 주세요'
+const COPY_BLOCKED_UNSAVED_TITLE = '저장된 뒤에 복제할 수 있어요'
 const GONE_MESSAGE = '이 문서는 삭제되었어요'
 const DELETE_FORBIDDEN_MESSAGE = '작성자나 팀장만 지울 수 있어요'
 const RENAME_FAILED_MESSAGE = '문서 이름을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요'
@@ -45,6 +49,7 @@ const DOCUMENT_LABELS: WorkspaceSidebarLabels = {
   renameInputLabel: '문서 이름',
   menuButtonLabel: '문서 메뉴',
   renameAction: '이름 바꾸기',
+  duplicateAction: '복제',
   deleteAction: '삭제',
 }
 
@@ -89,15 +94,21 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
   const documents = listQuery.data
   const refreshDocuments = useRefreshDocuments(teamId)
   const createMutation = useCreateDocument()
+  const copyMutation = useCopyDocument()
   const renameMutation = useRenameDocument()
   const deleteMutation = useDeleteDocument()
 
   const [renamingId, setRenamingId] = useState<number | null>(null)
   const [pendingHeaderRenameId, setPendingHeaderRenameId] = useState<number | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<WorkspaceSidebarItem | null>(null)
+  const [editorSaveState, setEditorSaveState] = useState<{
+    documentId: number
+    state: DocumentSaveState
+  } | null>(null)
   const clearPendingHeaderRename = useCallback(() => setPendingHeaderRenameId(null), [])
 
   const creatingRef = useRef(false)
+  const copyingRef = useRef(false)
   const deletingRef = useRef(false)
   // 내가 방금 삭제한 문서는 「이 문서는 삭제되었어요」 타인 삭제 토스트를 띄우지 않는다
   const selfDeletedIdsRef = useRef<Set<number>>(new Set())
@@ -252,6 +263,75 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
     })
   }
 
+  const currentDocSaveState: DocumentSaveState =
+    editorSaveState !== null && editorSaveState.documentId === selectedId
+      ? editorSaveState.state
+      : 'idle'
+  const isCurrentDocUnsaved =
+    currentDocSaveState === 'saving' ||
+    currentDocSaveState === 'offline' ||
+    currentDocSaveState === 'failed'
+
+  const handleSaveStateChange = useCallback((documentId: number, state: DocumentSaveState) => {
+    setEditorSaveState((prev) =>
+      prev && prev.documentId === documentId && prev.state === state ? prev : { documentId, state },
+    )
+  }, [])
+
+  const getDuplicateDisabledReason = (item: WorkspaceSidebarItem) =>
+    item.id === selectedId && isCurrentDocUnsaved ? COPY_BLOCKED_UNSAVED_TITLE : undefined
+
+  const handleDuplicate = (item: WorkspaceSidebarItem) => {
+    if (copyingRef.current || copyMutation.isPending) return
+    if (item.id === selectedId && isCurrentDocUnsaved) return
+    copyingRef.current = true
+    copyMutation.mutate(item.id, {
+      onSuccess: ({ documentId, title }) => {
+        copyingRef.current = false
+        selfDeletedIdsRef.current.delete(documentId)
+        notifiedDeletedIdsRef.current.delete(documentId)
+        const copied: DocumentListItem = {
+          id: documentId,
+          title,
+          updatedByNickname: loginMember?.nickname ?? '나',
+          updatedAt: nowKstDateTime(),
+          createdBy: summary.myMemberId,
+          canDelete: true,
+        }
+        // 복제한 문서를 즉시 목록 맨 위에 띄워 놓고 이동한다 (뒤이어 invalidate로 서버 값 동기화)
+        queryClient.setQueryData<DocumentListItem[]>(documentKeys.all(teamId), (prev) => [
+          copied,
+          ...(prev ?? []).filter((doc) => doc.id !== documentId),
+        ])
+        writeLastDocumentId(teamId, documentId)
+        setRenamingId(null)
+        setPendingHeaderRenameId(null)
+        navigate(`${basePath}/${documentId}`)
+      },
+      onError: (error) => {
+        copyingRef.current = false
+        const { code } = getApiError(error)
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined
+        if (code === 'NOT_TEAM_MEMBER') {
+          void queryClient.invalidateQueries({ queryKey: workspaceKeys.summary(teamId) })
+          return
+        }
+        if (code === 'DOCUMENT_LIMIT' || status === 409) {
+          toast.show(DOCUMENT_LIMIT_MESSAGE)
+          return
+        }
+        if (code === 'RESOURCE_NOT_FOUND' || status === 404) {
+          notifiedDeletedIdsRef.current.add(item.id)
+          toast.show(GONE_MESSAGE)
+          void refreshDocuments()
+          if (item.id === selectedId) openFirstOrEmpty(item.id)
+          return
+        }
+        toast.show(COPY_FAILED_MESSAGE)
+      },
+    })
+  }
+
   const handleSubmitRename = (documentId: number, title: string, onDone?: () => void) => {
     const current = documents?.find((item) => item.id === documentId)
     if (!current || current.title === title) {
@@ -370,12 +450,15 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
                 renamingId={renamingId}
                 creating={createMutation.isPending}
                 renaming={renameMutation.isPending}
+                duplicating={copyMutation.isPending}
                 labels={DOCUMENT_LABELS}
                 onRetry={() => listQuery.refetch()}
                 onCreate={handleCreate}
                 onStartRename={(id) => setRenamingId(id)}
                 onSubmitRename={handleSubmitRename}
                 onCancelRename={() => setRenamingId(null)}
+                onDuplicate={handleDuplicate}
+                getDuplicateDisabledReason={getDuplicateDisabledReason}
                 onRequestDelete={(item) => setDeleteTarget(item)}
               />
             )}
@@ -408,6 +491,7 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
                     offlinePreview={offlinePreview}
                     onDocumentGone={handleEditorGone}
                     onForbidden={handleEditorForbidden}
+                    onSaveStateChange={(state) => handleSaveStateChange(selectedDoc.id, state)}
                   />
                 ) : (
                   <NoticeSkeleton />

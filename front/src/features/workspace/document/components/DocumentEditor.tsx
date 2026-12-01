@@ -17,6 +17,7 @@ import { isSafeHttpUrl, normalizeSafeHttpUrl } from '../urlSafety'
 import {
   useDocumentSyncConnection,
   useDocumentSyncSession,
+  type DocumentSaveState,
   type SyncSessionHandle,
 } from '../useDocumentSync'
 import { DocumentSaveStatus } from './DocumentSaveStatus'
@@ -65,6 +66,7 @@ export interface DocumentEditorProps {
   offlinePreview?: boolean
   onDocumentGone: (documentId: number) => void
   onForbidden: () => void
+  onSaveStateChange?: (state: DocumentSaveState) => void
 }
 
 interface AwarenessUser {
@@ -139,6 +141,7 @@ interface DocumentSyncStatusOverlayProps {
   offlinePreview: boolean
   onDocumentGone: (documentId: number) => void
   onForbidden: () => void
+  onSaveStateChange?: (state: DocumentSaveState) => void
 }
 
 // WS-04: 저장·접속 상태 구독을 별도 자식으로 분리해 입력 중 DocumentEditor 전체가 리렌더링되지 않게 한다
@@ -149,6 +152,7 @@ function DocumentSyncStatusOverlay({
   offlinePreview,
   onDocumentGone,
   onForbidden,
+  onSaveStateChange,
 }: DocumentSyncStatusOverlayProps) {
   const { saveState, retrySync } = useDocumentSyncConnection({
     session,
@@ -158,6 +162,15 @@ function DocumentSyncStatusOverlay({
     onDocumentGone,
     onForbidden,
   })
+  const onSaveStateChangeRef = useRef(onSaveStateChange)
+
+  useEffect(() => {
+    onSaveStateChangeRef.current = onSaveStateChange
+  }, [onSaveStateChange])
+
+  useEffect(() => {
+    onSaveStateChangeRef.current?.(saveState)
+  }, [saveState])
 
   return (
     <div className="pointer-events-none absolute right-4 bottom-4 z-10">
@@ -194,6 +207,7 @@ function DocumentEditorContent({
   offlinePreview = false,
   onDocumentGone,
   onForbidden,
+  onSaveStateChange,
 }: DocumentEditorContentProps) {
   const { summary, myColorIndex: teamColorIndex } = useWorkspace()
   const loginMember = useLoginMember()
@@ -657,6 +671,7 @@ function DocumentEditorContent({
         offlinePreview={offlinePreview}
         onDocumentGone={onDocumentGone}
         onForbidden={onForbidden}
+        onSaveStateChange={onSaveStateChange}
       />
 
       <LinkModal
