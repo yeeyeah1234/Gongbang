@@ -34,6 +34,7 @@ public class NotificationService {
     private final NotificationSettingRepository settingRepository;
     private final MemberService memberService;
     private final EmailOutboxService emailOutboxService;
+    private final com.gongbang.global.websocket.UserEventPublisher userEvents;
 
     /**
      * @return 만든(또는 합친) 알림. 사이트 알림을 끈 종류·나에게 하는 알림이면 빈 값
@@ -80,6 +81,13 @@ public class NotificationService {
             notification =
                     createOrMerge(
                             receiverId, type, actorId, targetType, targetId, message, linkUrl, now);
+        }
+        if (notification != null) {
+            // 개인 STOMP 채널에는 커밋 후 갱신 신호만 보낸다. 실제 숫자와 목록은 API에서 읽는다.
+            userEvents.publish(
+                    receiverId,
+                    "NOTIFICATION_CREATED",
+                    java.util.Map.of("notificationId", notification.getId()));
         }
         // ⑥ 이메일 대상이면 메일 대기열 (③ 이메일을 끈 종류는 넣지 않는다)
         if (emailEnabled && type.getSendMode() != null && receiver.getEmail() != null) {

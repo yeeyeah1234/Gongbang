@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
   type InfiniteData,
+  type QueryClient,
 } from '@tanstack/react-query'
 import type { PageResponse } from '../../api/types'
 import { useIsLoggedIn } from '../auth/store'
@@ -26,15 +27,23 @@ export const notificationKeys = {
 }
 
 // NOTI-03 ③ 새 알림이 오면 숫자가 바로 올라간다.
-// TODO(확인 필요): 실시간 방식(채팅 WebSocket 공유 vs 30초 확인)은 김건우와 협의 중 (AGENTS 2-2) — 그 전까지 30초마다 확인
+// 개인 채널 NOTIFICATION_CREATED로 실시간 갱신, 5분 폴링은 연결 장애·신호 누락 보정용.
 export function useUnreadCount() {
   const loggedIn = useIsLoggedIn()
   return useQuery({
     queryKey: notificationKeys.unread,
     queryFn: fetchUnreadCount,
     enabled: loggedIn,
-    refetchInterval: 30_000,
+    refetchInterval: 300_000,
   })
+}
+
+export function refreshNotificationData(client: QueryClient) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: notificationKeys.unread }),
+    client.invalidateQueries({ queryKey: notificationKeys.recent }),
+    client.invalidateQueries({ queryKey: ['notifications', 'list'] }),
+  ])
 }
 
 // NOTI-02 ① 최근 5개

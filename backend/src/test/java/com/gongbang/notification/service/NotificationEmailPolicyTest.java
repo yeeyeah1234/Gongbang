@@ -17,7 +17,12 @@ class NotificationEmailPolicyTest {
     final MemberService members = mock(MemberService.class);
     final EmailOutboxService emails = mock(EmailOutboxService.class);
     final NotificationService service =
-            new NotificationService(notifications, settings, members, emails);
+            new NotificationService(
+                    notifications,
+                    settings,
+                    members,
+                    emails,
+                    mock(com.gongbang.global.websocket.UserEventPublisher.class));
 
     @ParameterizedTest
     @EnumSource(
