@@ -3,6 +3,7 @@ package com.gongbang.member.repository;
 import com.gongbang.member.domain.Member;
 import com.gongbang.member.domain.MemberRole;
 import com.gongbang.member.domain.MemberStatus;
+import com.gongbang.member.dto.ApplicantProfile;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -12,6 +13,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
+
+    /** 공개 프로필 필드만 한 쿼리로 읽고 탈퇴·삭제 회원의 정보는 제외한다. */
+    @Query(
+            "select new com.gongbang.member.dto.ApplicantProfile(m.id, m.nickname, m.profileImageUrl, m.major, m.bio)"
+                    + " from Member m where m.id in :ids and m.status = com.gongbang.member.domain.MemberStatus.ACTIVE")
+    List<ApplicantProfile> findActiveApplicantProfiles(@Param("ids") Collection<Long> ids);
 
     @Query(
             value = "SELECT status FROM member WHERE id IN (:ids) ORDER BY id FOR UPDATE",

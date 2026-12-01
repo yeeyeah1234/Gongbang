@@ -13,7 +13,7 @@ import com.gongbang.application.dto.ApplicantListResponse;
 import com.gongbang.application.repository.ApplicationRepository;
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
-import com.gongbang.member.domain.Member;
+import com.gongbang.member.dto.ApplicantProfile;
 import com.gongbang.member.service.MemberService;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.service.PostQueryService;
@@ -21,6 +21,7 @@ import com.gongbang.team.service.TeamService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -136,12 +137,17 @@ class ApplicantQueryServiceTest {
                                 application(1L, 20L, first),
                                 application(2L, 21L, first.plusMinutes(5))));
         given(applicationRepository.countByStatus(POST_ID)).willReturn(List.of());
-        Member active = Member.createEmailMember("a@test.local", "hash", "홍길동");
-        ReflectionTestUtils.setField(active, "profileImageUrl", "https://img.test/a.png");
-        ReflectionTestUtils.setField(active, "major", "컴퓨터공학");
-        ReflectionTestUtils.setField(active, "bio", "Spring 경험");
-        given(memberService.findActiveMember(20L)).willReturn(Optional.of(active));
-        given(memberService.findActiveMember(21L)).willReturn(Optional.empty());
+        given(memberService.getApplicantProfiles(List.of(20L, 21L)))
+                .willReturn(
+                        Map.of(
+                                20L,
+                                        new ApplicantProfile(
+                                                20L,
+                                                "홍길동",
+                                                "https://img.test/a.png",
+                                                "컴퓨터공학",
+                                                "Spring 경험"),
+                                21L, new ApplicantProfile(21L, null, null, null, null)));
 
         ApplicantListResponse response =
                 applicantQueryService.getApplicants(AUTHOR_ID, POST_ID, "PENDING");
@@ -152,6 +158,8 @@ class ApplicantQueryServiceTest {
                                 20L, "홍길동", "https://img.test/a.png", "컴퓨터공학", "Spring 경험"));
         assertThat(response.items().get(1).member())
                 .isEqualTo(new ApplicantListResponse.MemberInfo(21L, null, null, null, null));
+        verify(memberService).getApplicantProfiles(List.of(20L, 21L));
+        verify(memberService, never()).findActiveMember(any());
     }
 
     @Test
@@ -192,6 +200,7 @@ class ApplicantQueryServiceTest {
                 .extracting(ApplicantListResponse.Item::applicationId)
                 .containsExactly(2L);
         assertThat(response.counts().accepted()).isEqualTo(1);
+        verify(memberService).getApplicantProfiles(List.of(21L));
     }
 
     @Test
@@ -233,6 +242,7 @@ class ApplicantQueryServiceTest {
         assertThat(errorOf(99L, "PENDING")).isEqualTo(ErrorCode.NOT_POST_AUTHOR);
         verify(applicationRepository, never())
                 .findByPostIdAndStatusOrderByCreatedAtAscIdAsc(any(), any());
+        verify(memberService, never()).getApplicantProfiles(any());
     }
 
     @ParameterizedTest
