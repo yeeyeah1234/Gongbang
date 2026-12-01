@@ -39,8 +39,6 @@ import org.springframework.jdbc.support.KeyHolder;
 @EnabledIfEnvironmentVariable(named = "TEST_DATASOURCE_URL", matches = ".*_test.*")
 class TeamSummaryMysqlTest {
 
-    private static final long LEADER_ID = 930_001L;
-    private static final long MEMBER_ID = 930_002L;
     // recruit_post에 없는 번호 (team.post_id는 FK가 없어 넣을 수 있다)
     private static final long MISSING_POST_ID = 8_930_000_001L;
 
@@ -48,6 +46,7 @@ class TeamSummaryMysqlTest {
     @Autowired private TeamQueryService teamQueryService;
     @Autowired private JdbcTemplate jdbcTemplate;
 
+    private final List<Long> memberIds = new ArrayList<>();
     private final List<Long> contestIds = new ArrayList<>();
     private final List<Long> postIds = new ArrayList<>();
     private final List<Long> teamIds = new ArrayList<>();
@@ -63,6 +62,9 @@ class TeamSummaryMysqlTest {
         }
         for (Long contestId : contestIds) {
             jdbcTemplate.update("DELETE FROM contest WHERE id = ?", contestId);
+        }
+        for (Long memberId : memberIds) {
+            jdbcTemplate.update("DELETE FROM member WHERE id = ?", memberId);
         }
     }
 
@@ -81,6 +83,17 @@ class TeamSummaryMysqlTest {
         return keyHolder.getKey().longValue();
     }
 
+    private long member() {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        long id =
+                insertAndGetId(
+                        "INSERT INTO member (email, nickname) VALUES (?, ?)",
+                        "summary-" + suffix + "@test.local",
+                        "sm" + suffix);
+        memberIds.add(id);
+        return id;
+    }
+
     private long contest(String title, LocalDate endDate) {
         long id =
                 insertAndGetId(
@@ -94,20 +107,20 @@ class TeamSummaryMysqlTest {
         return id;
     }
 
-    private long servicePost(long contestId) {
+    private long servicePost(long authorId, long contestId) {
         long id =
                 insertAndGetId(
                         "INSERT INTO recruit_post (author_id, contest_id, title, content,"
                                 + " target_count, recruit_start_date, recruit_end_date)"
                                 + " VALUES (?, ?, '요약 테스트 모집글', '내용', 3, '2026-11-01',"
                                 + " '2099-12-01')",
-                        LEADER_ID,
+                        authorId,
                         contestId);
         postIds.add(id);
         return id;
     }
 
-    private long externalPost(String title, LocalDate extDeadline) {
+    private long externalPost(long authorId, String title, LocalDate extDeadline) {
         long id =
                 insertAndGetId(
                         "INSERT INTO recruit_post (author_id, ext_contest_title, ext_category_id,"
@@ -116,15 +129,15 @@ class TeamSummaryMysqlTest {
                                 + " VALUES (?, ?, (SELECT id FROM category WHERE code ="
                                 + " 'PLANNING'), ?, '외부 모집글', '내용', 3, '2026-11-01',"
                                 + " '2099-12-01')",
-                        LEADER_ID,
+                        authorId,
                         title,
                         extDeadline);
         postIds.add(id);
         return id;
     }
 
-    private long team(long postId, String name) {
-        long id = teamService.createTeam(postId, name, LEADER_ID);
+    private long team(long postId, String name, long leaderId) {
+        long id = teamService.createTeam(postId, name, leaderId);
         teamIds.add(id);
         return id;
     }
@@ -132,10 +145,11 @@ class TeamSummaryMysqlTest {
     @Test
     @DisplayName("서비스 공모전 팀: contest.title·end_date, 팀장은 isLeader true")
     void 서비스_공모전_팀은_contest_제목과_마감일() {
+        long leaderId = member();
         long contestId = contest("공공데이터 공모전", LocalDate.of(2026, 12, 1));
-        long teamId = team(servicePost(contestId), "공방팀");
+        long teamId = team(servicePost(leaderId, contestId), "공방팀", leaderId);
 
-        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, LEADER_ID);
+        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, leaderId);
 
         assertThat(response)
                 .isEqualTo(
@@ -146,16 +160,19 @@ class TeamSummaryMysqlTest {
                                 "공공데이터 공모전",
                                 LocalDate.of(2026, 12, 1),
                                 true,
-                                LEADER_ID));
+                                leaderId));
     }
 
     @Test
     @DisplayName("외부 공모전 팀: ext_contest_title·ext_deadline, 팀원은 isLeader false")
     void 외부_공모전_팀은_ext_제목과_마감일() {
-        long teamId = team(externalPost("외부 공모전", LocalDate.of(2026, 12, 5)), "외부팀");
-        teamService.addMember(teamId, MEMBER_ID);
+        long leaderId = member();
+        long memberId = member();
+        long teamId =
+                team(externalPost(leaderId, "외부 공모전", LocalDate.of(2026, 12, 5)), "외부팀", leaderId);
+        teamService.addMember(teamId, memberId);
 
-        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, MEMBER_ID);
+        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, memberId);
 
         assertThat(response.contestId()).isNull();
         assertThat(response.contestTitle()).isEqualTo("외부 공모전");
@@ -166,11 +183,12 @@ class TeamSummaryMysqlTest {
     @Test
     @DisplayName("모집글이 삭제돼도 공모전명·마감일을 읽는다 (PST-004 ④)")
     void 삭제된_모집글도_읽는다() {
-        long postId = externalPost("삭제 공모전", LocalDate.of(2026, 12, 9));
-        long teamId = team(postId, "삭제팀");
+        long leaderId = member();
+        long postId = externalPost(leaderId, "삭제 공모전", LocalDate.of(2026, 12, 9));
+        long teamId = team(postId, "삭제팀", leaderId);
         jdbcTemplate.update("UPDATE recruit_post SET deleted_at = NOW() WHERE id = ?", postId);
 
-        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, LEADER_ID);
+        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, leaderId);
 
         assertThat(response.contestTitle()).isEqualTo("삭제 공모전");
         assertThat(response.deadline()).isEqualTo(LocalDate.of(2026, 12, 9));
@@ -179,9 +197,10 @@ class TeamSummaryMysqlTest {
     @Test
     @DisplayName("모집글 행이 없으면 팀 이름만 있고 공모전명·마감일은 null")
     void 모집글이_없으면_팀_이름만() {
-        long teamId = team(MISSING_POST_ID, "고아팀");
+        long leaderId = member();
+        long teamId = team(MISSING_POST_ID, "고아팀", leaderId);
 
-        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, LEADER_ID);
+        WorkspaceSummaryResponse response = teamQueryService.getWorkspaceSummary(teamId, leaderId);
 
         assertThat(response.teamName()).isEqualTo("고아팀");
         assertThat(response.contestId()).isNull();

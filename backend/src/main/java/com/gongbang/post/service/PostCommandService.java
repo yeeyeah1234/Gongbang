@@ -20,11 +20,14 @@ import com.gongbang.post.repository.RecruitPostRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -286,6 +289,44 @@ public class PostCommandService {
             return;
         }
         closeRecruiting(post, now);
+    }
+
+    /**
+     * 회원 탈퇴(MY-11)에서 정리할 모집글: 그 회원이 쓴 모집중 글과 대기 지원이 있는 글. 겹치지 않게 ID 순서로 돌려준다. 부르는 쪽은 팀의 모집글과 합쳐 ID
+     * 순서로 {@link #lockForWithdrawal}을 부른 뒤(잠금 순서 모집글 → 팀 → 회원) {@link #cleanUpForWithdrawal}을 부른다.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> findPostIdsForWithdrawal(Long memberId) {
+        return Stream.concat(
+                        recruitPostRepository
+                                .findIdsByAuthorIdAndStatus(memberId, PostStatus.RECRUITING)
+                                .stream(),
+                        applicationCloseService.findPendingPostIds(memberId).stream())
+                .distinct()
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * 회원 탈퇴(MY-11) 정리. 대기 지원은 행을 지우고(REC-002), 작성한 모집중 글은 모집완료로 닫는다(REC-006 ①~④: 남은 대기 지원 자동 거절·알림,
+     * 대기 초대 취소). 계정을 복원해도 되돌리지 않는다.
+     *
+     * <p>탈퇴 트랜잭션(READ COMMITTED) 안에서 회원 행을 잠근 뒤 부른다. 모집글을 잠근 뒤 회원을 잠그기 전까지 새 지원·모집글이 생겼으면 그 글은 잠겨
+     * 있지 않으므로 400으로 전체를 되돌려 다시 신청하게 한다.
+     *
+     * @param lockedPostIds 부르는 쪽이 이미 잠근 모집글 ID
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cleanUpForWithdrawal(
+            Long memberId, Collection<Long> lockedPostIds, LocalDateTime now) {
+        if (!lockedPostIds.containsAll(findPostIdsForWithdrawal(memberId))) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        applicationCloseService.deletePendingByApplicant(memberId);
+        for (Long postId :
+                recruitPostRepository.findIdsByAuthorIdAndStatus(memberId, PostStatus.RECRUITING)) {
+            closeRecruiting(recruitPostRepository.findByIdForUpdate(postId).orElseThrow(), now);
+        }
     }
 
     /** REC-006 ①~④: 잠근 모집중 글을 모집완료로 바꾸고 대기 지원 자동 거절·알림, 대기 초대 취소. 거절한 지원 수를 돌려준다. */

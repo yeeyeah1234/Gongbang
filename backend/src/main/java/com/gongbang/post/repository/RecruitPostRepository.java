@@ -34,6 +34,13 @@ public interface RecruitPostRepository extends JpaRepository<RecruitPost, Long> 
     /** MY-02 내 모집글 (삭제된 글 제외). */
     Page<RecruitPost> findByAuthorIdAndDeletedAtIsNull(Long authorId, Pageable pageable);
 
+    /** MY-11: 작성자의 삭제되지 않은 글 중 주어진 상태의 글 ID. 잠그기 전이라 엔티티를 읽지 않는다. */
+    @Query(
+            "select p.id from RecruitPost p"
+                    + " where p.authorId = :authorId and p.status = :status and p.deletedAt is null")
+    List<Long> findIdsByAuthorIdAndStatus(
+            @Param("authorId") Long authorId, @Param("status") PostStatus status);
+
     /** NET-02 팀 초대 모달: 내가 쓴 삭제되지 않은 글 중 주어진 상태의 글, 최신순. */
     List<RecruitPost> findByAuthorIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
             Long authorId, PostStatus status);

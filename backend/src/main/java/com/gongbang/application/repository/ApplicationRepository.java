@@ -37,6 +37,19 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     java.util.List<Long> findApplicantIdsForAdmin(
             @org.springframework.data.repository.query.Param("postId") Long postId);
 
+    /** MY-11: 이 회원이 해당 상태로 지원한 모집글 ID. 탈퇴 때 모집글을 먼저 잠그려고 값으로만 읽는다. */
+    @Query(
+            "select a.postId from Application a"
+                    + " where a.applicantId = :applicantId and a.status = :status")
+    List<Long> findPostIdsByApplicantIdAndStatus(
+            @Param("applicantId") Long applicantId, @Param("status") ApplicationStatus status);
+
+    /** MY-11: 이 회원의 해당 상태 지원을 모두 잠근다 (모집글 행을 잠근 뒤에 부른다). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Application a where a.applicantId = :applicantId and a.status = :status")
+    List<Application> findByApplicantIdAndStatusForUpdate(
+            @Param("applicantId") Long applicantId, @Param("status") ApplicationStatus status);
+
     /** REC-001 ③: 거절된 지원도 있으면 다시 지원할 수 없다. */
     boolean existsByPostIdAndApplicantId(Long postId, Long applicantId);
 

@@ -26,6 +26,23 @@ public class ApplicationCloseService {
         return applicationRepository.findApplicantIdsForAdmin(postId);
     }
 
+    /** MY-11: 이 회원의 대기 지원이 있는 모집글 ID (탈퇴 때 잠글 글). */
+    @Transactional(readOnly = true)
+    public List<Long> findPendingPostIds(Long applicantId) {
+        return applicationRepository.findPostIdsByApplicantIdAndStatus(
+                applicantId, ApplicationStatus.PENDING);
+    }
+
+    /**
+     * MY-11: 탈퇴 회원의 대기 지원은 지원 취소(REC-002 ③)처럼 행을 지운다. 계정을 복원하면 다시 지원할 수 있다. 수락·거절·종료된 지원은 남긴다. 부르는
+     * 쪽 트랜잭션 안에서 해당 모집글 행을 모두 잠근 뒤 부른다.
+     */
+    public void deletePendingByApplicant(Long applicantId) {
+        applicationRepository.deleteAll(
+                applicationRepository.findByApplicantIdAndStatusForUpdate(
+                        applicantId, ApplicationStatus.PENDING));
+    }
+
     /**
      * PST-004 ④: 모집글 삭제로 대기 중인 지원을 모두 종료(CLOSED)한다. 부르는 쪽 트랜잭션 안에서 모집글 행을 잠근 뒤 부른다.
      *
