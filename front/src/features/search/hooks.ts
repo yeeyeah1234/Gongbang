@@ -29,7 +29,7 @@ export function useSearch(params: SearchParams) {
         SearchParams,
         Viewer,
       ]
-      if (prevViewer !== 'guest') return undefined
+      if (prevViewer !== 'guest' && prevViewer !== 'member') return undefined
       return prevParams.keyword === params.keyword &&
         prevParams.type === params.type &&
         prevParams.sort === params.sort &&
@@ -51,7 +51,7 @@ export function usePopularContests(enabled: boolean) {
     placeholderData: (previousData, previousQuery) => {
       if (!previousQuery || viewer === 'guest') return undefined
       const [, , , prevViewer] = previousQuery.queryKey as readonly [string, string, number, Viewer]
-      return prevViewer === 'guest' ? previousData : undefined
+      return prevViewer === 'guest' || prevViewer === 'member' ? previousData : undefined
     },
   })
 }

@@ -17,7 +17,13 @@ export function useViewer() {
   const isLoggedIn = useAuthIsLoggedIn()
   const memberId = useAuthStore((state) => state.member?.memberId ?? null)
   const ready = useAuthStore((state) => state.initialized)
-  const viewer: Viewer = !isLoggedIn ? 'guest' : memberId != null ? `member:${memberId}` : 'member'
+  // 로그인 복원(!ready) 중 아직 memberId를 모를 때는 guest를 유지해 중간 'member' 요청을 건너뛴다 (#203)
+  const viewer: Viewer =
+    !isLoggedIn || (memberId === null && !ready)
+      ? 'guest'
+      : memberId != null
+        ? `member:${memberId}`
+        : 'member'
   return { viewer, ready }
 }
 
@@ -55,7 +61,7 @@ export function useContestList(filter: { sort: ContestSort; category?: string })
       const [, scope, prevFilter, prevViewer] = previousQuery.queryKey as ReturnType<
         typeof contestKeys.list
       >
-      if (scope !== 'list' || prevViewer !== 'guest') return undefined
+      if (scope !== 'list' || (prevViewer !== 'guest' && prevViewer !== 'member')) return undefined
       return prevFilter.sort === filter.sort && prevFilter.category === filter.category
         ? previousData
         : undefined
