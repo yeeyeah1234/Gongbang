@@ -2,6 +2,7 @@ package com.gongbang.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 
 import com.gongbang.application.domain.Application;
 import com.gongbang.application.domain.ApplicationStatus;
@@ -110,5 +111,20 @@ class ApplicationCloseServiceTest {
         given(applicationRepository.findByPostIdAndApplicantIdForUpdate(POST_ID, 22L))
                 .willReturn(Optional.empty());
         assertThat(applicationCloseService.acceptPendingApplication(POST_ID, 22L, NOW)).isFalse();
+    }
+
+    @Test
+    @DisplayName("회원 탈퇴 때 그 회원의 대기 지원은 잠근 뒤 행을 지운다 (MY-11, REC-002)")
+    void 탈퇴_회원의_대기_지원을_지운다() {
+        List<Application> pending =
+                List.of(Application.pending(POST_ID, 20L), Application.pending(11L, 20L));
+        given(
+                        applicationRepository.findByApplicantIdAndStatusForUpdate(
+                                20L, ApplicationStatus.PENDING))
+                .willReturn(pending);
+
+        applicationCloseService.deletePendingByApplicant(20L);
+
+        verify(applicationRepository).deleteAll(pending);
     }
 }
