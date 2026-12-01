@@ -9,14 +9,16 @@ export function useIsLoggedIn() {
   return useAuthIsLoggedIn()
 }
 
-// MAIN-06 ③: 북마크 표시(isBookmarked)는 로그인 여부에 따라 달라서, 쿼리 키에 넣어 로그인·로그아웃 때 다시 부른다.
+// MAIN-06 ③: 북마크 표시(isBookmarked)는 로그인 계정별로 달라서, 쿼리 키에 viewer(member:{id}/guest)를 넣어 전환 시 분리한다 (#203).
 // ready는 로그인 복원(AuthBootstrap) 완료 여부다. 상세 조회처럼 중복 호출을 피해야 하는 곳만 ready를 기다린다 (#201 D5).
-export type Viewer = 'member' | 'guest'
+export type Viewer = 'guest' | 'member' | `member:${number}`
 
 export function useViewer() {
   const isLoggedIn = useAuthIsLoggedIn()
+  const memberId = useAuthStore((state) => state.member?.memberId ?? null)
   const ready = useAuthStore((state) => state.initialized)
-  return { viewer: (isLoggedIn ? 'member' : 'guest') as Viewer, ready }
+  const viewer: Viewer = !isLoggedIn ? 'guest' : memberId != null ? `member:${memberId}` : 'member'
+  return { viewer, ready }
 }
 
 // MAIN-01 ③: 한 번에 20개씩
@@ -49,9 +51,11 @@ export function useContestList(filter: { sort: ContestSort; category?: string })
     getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
     staleTime: CONTEST_LIST_STALE_TIME_MS,
     placeholderData: (previousData, previousQuery) => {
-      if (!previousQuery) return undefined
-      const [, scope, prevFilter] = previousQuery.queryKey as ReturnType<typeof contestKeys.list>
-      if (scope !== 'list') return undefined
+      if (!previousQuery || viewer === 'guest') return undefined
+      const [, scope, prevFilter, prevViewer] = previousQuery.queryKey as ReturnType<
+        typeof contestKeys.list
+      >
+      if (scope !== 'list' || prevViewer !== 'guest') return undefined
       return prevFilter.sort === filter.sort && prevFilter.category === filter.category
         ? previousData
         : undefined
