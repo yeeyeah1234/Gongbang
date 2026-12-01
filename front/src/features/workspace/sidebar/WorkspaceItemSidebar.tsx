@@ -14,6 +14,7 @@ interface WorkspaceItemSidebarProps {
   renamingId: number | null
   creating: boolean
   renaming: boolean
+  duplicating?: boolean
   labels: WorkspaceSidebarLabels
   maxTitleLength?: number
   onRetry: () => void
@@ -21,6 +22,8 @@ interface WorkspaceItemSidebarProps {
   onStartRename: (id: number) => void
   onSubmitRename: (id: number, title: string) => void
   onCancelRename: () => void
+  onDuplicate?: (item: WorkspaceSidebarItem) => void
+  getDuplicateDisabledReason?: (item: WorkspaceSidebarItem) => string | undefined
   onRequestDelete: (item: WorkspaceSidebarItem) => void
 }
 
@@ -33,6 +36,7 @@ export function WorkspaceItemSidebar({
   renamingId,
   creating,
   renaming,
+  duplicating = false,
   labels,
   maxTitleLength,
   onRetry,
@@ -40,6 +44,8 @@ export function WorkspaceItemSidebar({
   onStartRename,
   onSubmitRename,
   onCancelRename,
+  onDuplicate,
+  getDuplicateDisabledReason,
   onRequestDelete,
 }: WorkspaceItemSidebarProps) {
   const [openMenuId, setOpenMenuId] = useState<number | null>(null)
@@ -73,26 +79,32 @@ export function WorkspaceItemSidebar({
       <div onScroll={closeMenu} className="relative min-h-0 flex-1 overflow-y-auto lg:p-2">
         {items ? (
           <ul className="flex flex-col lg:gap-1">
-            {items.map((item) => (
-              <WorkspaceItemRow
-                key={item.id}
-                item={item}
-                to={`${basePath}/${item.id}`}
-                selected={item.id === selectedId}
-                editing={item.id === renamingId}
-                renaming={renaming && item.id === renamingId}
-                menuOpen={openMenuId === item.id && item.id !== renamingId}
-                now={now}
-                labels={labels}
-                maxTitleLength={maxTitleLength}
-                onToggleMenu={toggleMenu}
-                onCloseMenu={closeMenu}
-                onStartRename={onStartRename}
-                onSubmitRename={onSubmitRename}
-                onCancelRename={onCancelRename}
-                onRequestDelete={onRequestDelete}
-              />
-            ))}
+            {items.map((item) => {
+              const duplicateDisabledReason = getDuplicateDisabledReason?.(item)
+              return (
+                <WorkspaceItemRow
+                  key={item.id}
+                  item={item}
+                  to={`${basePath}/${item.id}`}
+                  selected={item.id === selectedId}
+                  editing={item.id === renamingId}
+                  renaming={renaming && item.id === renamingId}
+                  menuOpen={openMenuId === item.id && item.id !== renamingId}
+                  now={now}
+                  labels={labels}
+                  maxTitleLength={maxTitleLength}
+                  duplicateDisabled={duplicating || duplicateDisabledReason !== undefined}
+                  duplicateDisabledReason={duplicateDisabledReason}
+                  onToggleMenu={toggleMenu}
+                  onCloseMenu={closeMenu}
+                  onStartRename={onStartRename}
+                  onSubmitRename={onSubmitRename}
+                  onCancelRename={onCancelRename}
+                  onDuplicate={onDuplicate}
+                  onRequestDelete={onRequestDelete}
+                />
+              )
+            })}
           </ul>
         ) : isError ? (
           <NoticeError onRetry={onRetry} />

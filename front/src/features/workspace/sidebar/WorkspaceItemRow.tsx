@@ -114,15 +114,18 @@ interface WorkspaceItemRowProps {
   now: Date
   labels: WorkspaceSidebarLabels
   maxTitleLength?: number
+  duplicateDisabled?: boolean
+  duplicateDisabledReason?: string
   onToggleMenu: (id: number) => void
   onCloseMenu: () => void
   onStartRename: (id: number) => void
   onSubmitRename: (id: number, title: string) => void
   onCancelRename: () => void
+  onDuplicate?: (item: WorkspaceSidebarItem) => void
   onRequestDelete: (item: WorkspaceSidebarItem) => void
 }
 
-// DOC-01·DOC-03·WB-01 공통 사이드바 한 줄: 선택 강조, 호버/선택 ⋮ 메뉴, 인라인 이름 바꾸기
+// DOC-01·DOC-03·DOC-15·WB-01 공통 사이드바 한 줄: 선택 강조, 호버/선택 ⋮ 메뉴, 인라인 이름 바꾸기
 export function WorkspaceItemRow({
   item,
   to,
@@ -133,11 +136,14 @@ export function WorkspaceItemRow({
   now,
   labels,
   maxTitleLength = DEFAULT_TITLE_MAX,
+  duplicateDisabled = false,
+  duplicateDisabledReason,
   onToggleMenu,
   onCloseMenu,
   onStartRename,
   onSubmitRename,
   onCancelRename,
+  onDuplicate,
   onRequestDelete,
 }: WorkspaceItemRowProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -217,7 +223,8 @@ export function WorkspaceItemRow({
         const visibleBottom = scrollRect
           ? Math.min(scrollRect.bottom, window.innerHeight)
           : window.innerHeight
-        const estimatedHeight = item.canDelete ? 96 : 52
+        const menuItemCount = 1 + (onDuplicate ? 1 : 0) + (item.canDelete ? 1 : 0)
+        const estimatedHeight = menuItemCount * 40 + 16
         const needed = estimatedHeight + 8
         const spaceBelow = visibleBottom - rect.bottom
         const spaceAbove = rect.top - visibleTop
@@ -302,6 +309,22 @@ export function WorkspaceItemRow({
             >
               {labels.renameAction}
             </button>
+            {onDuplicate && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={duplicateDisabled}
+                title={duplicateDisabled ? duplicateDisabledReason : undefined}
+                onClick={() => {
+                  if (duplicateDisabled) return
+                  onCloseMenu()
+                  onDuplicate(item)
+                }}
+                className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-text transition-colors hover:bg-bg disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent"
+              >
+                {labels.duplicateAction ?? '복제'}
+              </button>
+            )}
             {item.canDelete && (
               <button
                 type="button"

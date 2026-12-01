@@ -34,7 +34,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-/** 문서 API 경로·본문 연결과 상태 코드 (DOC-01~04). 권한·값 규칙은 service 테스트가 본다. */
+/** 문서 API 경로·본문 연결과 상태 코드 (DOC-01~04, DOC-15). 권한·값 규칙은 service 테스트가 본다. */
 @ExtendWith(MockitoExtension.class)
 class DocumentControllerTest {
 
@@ -99,6 +99,22 @@ class DocumentControllerTest {
                 .andExpect(jsonPath("$.data.documentId").value(500))
                 .andExpect(jsonPath("$.data.title").value("제목 없는 문서 (2)"));
         mockMvc.perform(post("/api/teams/3/documents"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("DOCUMENT_LIMIT"));
+    }
+
+    @Test
+    @DisplayName("복제: { documentId, title }을 돌려주고, 50개면 409 DOCUMENT_LIMIT")
+    void 복제() throws Exception {
+        given(documentService.copy(MEMBER_ID, 500L))
+                .willReturn(new DocumentTitleResponse(501L, "회의록 (복사본)"))
+                .willThrow(new BusinessException(ErrorCode.DOCUMENT_LIMIT));
+
+        mockMvc.perform(post("/api/documents/500/copy"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.documentId").value(501))
+                .andExpect(jsonPath("$.data.title").value("회의록 (복사본)"));
+        mockMvc.perform(post("/api/documents/500/copy"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("DOCUMENT_LIMIT"));
     }

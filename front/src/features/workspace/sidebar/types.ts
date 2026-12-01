@@ -15,5 +15,6 @@ export interface WorkspaceSidebarLabels {
   renameInputLabel: string
   menuButtonLabel: string
   renameAction: string
+  duplicateAction?: string
   deleteAction: string
 }

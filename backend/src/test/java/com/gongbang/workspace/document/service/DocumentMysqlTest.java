@@ -62,6 +62,7 @@ class DocumentMysqlTest {
 
     @Autowired private DocumentService documentService;
     @Autowired private DocumentQueryService documentQueryService;
+    @Autowired private DocumentSyncService documentSyncService;
     @Autowired private TeamService teamService;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -293,6 +294,113 @@ class DocumentMysqlTest {
                         try {
                             start.await();
                             documentService.create(leaderId, teamId);
+                        } catch (BusinessException e) {
+                            if (e.getErrorCode() == ErrorCode.DOCUMENT_LIMIT) {
+                                limited.incrementAndGet();
+                            } else {
+                                errors.add(e);
+                            }
+                        } catch (Throwable t) {
+                            errors.add(t);
+                        } finally {
+                            done.countDown();
+                        }
+                    });
+        }
+        ready.await();
+        start.countDown();
+        assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
+        executor.shutdown();
+
+        assertThat(errors).isEmpty();
+        assertThat(limited.get()).isEqualTo(1);
+        assertThat(countRows(teamId)).isEqualTo(50);
+    }
+
+    @Test
+    @DisplayName("복제(DOC-15): content 바이트가 그대로 복사되고, NULL 본문은 NULL로, 작성자·수정자는 복제한 사람이다")
+    void 복제하면_본문_바이트가_그대로_복사된다() {
+        long leaderId = member();
+        long memberId = member();
+        long teamId = teamWithLeader(leaderId);
+        teamService.addMember(teamId, memberId);
+
+        long sourceId = documentService.create(leaderId, teamId).documentId();
+        documentService.rename(leaderId, sourceId, "기획서 초안");
+        byte[] sourceBytes = new byte[] {0x00, 0x01, (byte) 0xFF, 0x42, 0x00, 0x7F};
+        documentSyncService.saveContent(sourceId, leaderId, sourceBytes);
+
+        DocumentTitleResponse copied = documentService.copy(memberId, sourceId);
+
+        assertThat(copied.documentId()).isNotEqualTo(sourceId);
+        assertThat(copied.title()).isEqualTo("기획서 초안 (복사본)");
+        Map<String, Object> copiedRow =
+                jdbcTemplate.queryForMap(
+                        "SELECT team_id, title, content, created_by, updated_by, deleted_at"
+                                + " FROM document WHERE id = ?",
+                        copied.documentId());
+        assertThat(((Number) copiedRow.get("team_id")).longValue()).isEqualTo(teamId);
+        assertThat(copiedRow.get("title")).isEqualTo("기획서 초안 (복사본)");
+        assertThat((byte[]) copiedRow.get("content")).isEqualTo(sourceBytes);
+        assertThat(((Number) copiedRow.get("created_by")).longValue()).isEqualTo(memberId);
+        assertThat(((Number) copiedRow.get("updated_by")).longValue()).isEqualTo(memberId);
+        assertThat(copiedRow.get("deleted_at")).isNull();
+
+        // content가 NULL인 문서를 복제하면 NULL로 남는다
+        long emptySourceId = documentService.create(leaderId, teamId).documentId();
+        DocumentTitleResponse emptyCopied = documentService.copy(memberId, emptySourceId);
+        byte[] emptyCopiedContent =
+                jdbcTemplate.queryForObject(
+                        "SELECT content FROM document WHERE id = ?",
+                        byte[].class,
+                        emptyCopied.documentId());
+        assertThat(emptyCopiedContent).isNull();
+    }
+
+    @Test
+    @DisplayName("복제(DOC-15): 50개째에서 409 DOCUMENT_LIMIT")
+    void 복제_50개째에서_409() {
+        long leaderId = member();
+        long teamId = teamWithLeader(leaderId);
+        long sourceId = documentService.create(leaderId, teamId).documentId();
+        insertDocuments(teamId, leaderId, 48); // 총 49개
+
+        DocumentTitleResponse fiftieth = documentService.copy(leaderId, sourceId); // 50번째 성공
+        assertThat(fiftieth.documentId()).isNotEqualTo(sourceId);
+        assertThat(countRows(teamId)).isEqualTo(50);
+
+        assertThatThrownBy(() -> documentService.copy(leaderId, sourceId))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DOCUMENT_LIMIT);
+        assertThat(countRows(teamId)).isEqualTo(50);
+    }
+
+    @Test
+    @DisplayName("복제(DOC-15): 48개에서 3명이 동시에 복제해도 2개만 생기고 1명은 409 (AGENTS.md 7)")
+    void 동시에_복제해도_50개를_넘지_않는다() throws Exception {
+        long leaderId = member();
+        long teamId = teamWithLeader(leaderId);
+        long sourceId = documentService.create(leaderId, teamId).documentId();
+        byte[] sourceBytes = new byte[] {1, 2, 3, (byte) 0xFE};
+        documentSyncService.saveContent(sourceId, leaderId, sourceBytes);
+        insertDocuments(teamId, leaderId, 47); // 총 48개
+
+        int threads = 3;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(threads);
+        AtomicInteger limited = new AtomicInteger();
+        ConcurrentLinkedQueue<Throwable> errors = new ConcurrentLinkedQueue<>();
+
+        for (int i = 0; i < threads; i++) {
+            executor.submit(
+                    () -> {
+                        ready.countDown();
+                        try {
+                            start.await();
+                            documentService.copy(leaderId, sourceId);
                         } catch (BusinessException e) {
                             if (e.getErrorCode() == ErrorCode.DOCUMENT_LIMIT) {
                                 limited.incrementAndGet();

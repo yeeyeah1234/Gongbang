@@ -19,7 +19,15 @@ const STALE_PERMISSION_ID = 90 // 삭제 버튼이 보이지만 삭제 시 403 N
 const GONE_ON_WRITE_ID = 91 // 이름 바꾸기·삭제 시 404 RESOURCE_NOT_FOUND
 const MAX_DOCUMENTS = 50
 const TITLE_MAX = 50
+const COPY_SUFFIX = ' (복사본)'
 const DELAY_MS = 300
+
+function buildCopyTitle(originalTitle: string) {
+  const chars = Array.from(originalTitle)
+  const maxBase = TITLE_MAX - Array.from(COPY_SUFFIX).length
+  const base = chars.length > maxBase ? chars.slice(0, maxBase).join('') : originalTitle
+  return `${base}${COPY_SUFFIX}`
+}
 
 const MESSAGES: Record<string, string> = {
   INTERNAL_SERVER_ERROR: '서버 오류(미리보기)',
@@ -151,6 +159,27 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
       if (docs.length >= MAX_DOCUMENTS) return { status: 409, code: 'DOCUMENT_LIMIT' }
       const id = nextId++
       const title = '제목 없는 문서'
+      docs.unshift({
+        id,
+        title,
+        updatedByNickname: myNickname,
+        updatedAt: nowKstDateTime(),
+        createdBy: me,
+      })
+      return { status: 200, data: { documentId: id, title } }
+    }
+
+    const copyMatch = method === 'post' ? /^\/api\/documents\/(\d+)\/copy$/.exec(url) : null
+    if (copyMatch) {
+      const sourceId = Number(copyMatch[1])
+      if (sourceId === GONE_ON_WRITE_ID) {
+        docs = docs.filter((item) => item.id !== sourceId)
+      }
+      const source = docs.find((item) => item.id === sourceId)
+      if (!source) return { status: 404, code: 'RESOURCE_NOT_FOUND' }
+      if (docs.length >= MAX_DOCUMENTS) return { status: 409, code: 'DOCUMENT_LIMIT' }
+      const id = nextId++
+      const title = buildCopyTitle(source.title)
       docs.unshift({
         id,
         title,
