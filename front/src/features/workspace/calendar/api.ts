@@ -11,6 +11,11 @@ export async function fetchEvents(teamId: number, from: string, to: string) {
   ).data.data
 }
 
+// CAL-03 상세 (알림 링크 ?eventId 진입 시 일정 확인)
+export async function getEvent(eventId: number) {
+  return (await apiClient.get<ApiResponse<CalendarEventData>>(`/api/events/${eventId}`)).data.data
+}
+
 // CAL-04 생성. 새 일정 ID를 돌려준다
 export async function createEvent(teamId: number, body: CalendarEventRequest) {
   return (

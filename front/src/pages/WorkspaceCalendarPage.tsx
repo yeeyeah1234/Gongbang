@@ -1,17 +1,29 @@
 import type FullCalendar from '@fullcalendar/react'
 import { useQueryClient } from '@tanstack/react-query'
+import axios from 'axios'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getApiError } from '../api/errors'
+import { useLocation, useSearchParams } from 'react-router'
+import { getApiError, getErrorMessage } from '../api/errors'
 import { Button } from '../components/ui/Button'
 import { Toast } from '../components/ui/Toast'
+import { fetchEvents, getEvent } from '../features/workspace/calendar/api'
 import { CalendarToolbar } from '../features/workspace/calendar/components/CalendarToolbar'
 import { DayEventsModal } from '../features/workspace/calendar/components/DayEventsModal'
 import { EventFormModal } from '../features/workspace/calendar/components/EventFormModal'
 import { TeamCalendar } from '../features/workspace/calendar/components/TeamCalendar'
-import { eventsOnDay, formatMonthTitle } from '../features/workspace/calendar/dates'
-import { useCalendarEvents, type CalendarRange } from '../features/workspace/calendar/hooks'
+import {
+  datePart,
+  eventsOnDay,
+  formatMonthTitle,
+  rangeFromView,
+} from '../features/workspace/calendar/dates'
+import {
+  calendarKeys,
+  useCalendarEvents,
+  type CalendarRange,
+} from '../features/workspace/calendar/hooks'
 import type { CalendarEventData } from '../features/workspace/calendar/types'
-import { useCalendarDialog } from '../features/workspace/calendar/useCalendarDialog'
+import { GONE_MESSAGE, useCalendarDialog } from '../features/workspace/calendar/useCalendarDialog'
 import { useWorkspace } from '../features/workspace/context'
 import { workspaceKeys } from '../features/workspace/hooks'
 import { NoticeConfirmModal } from '../features/workspace/notice/components/NoticeConfirmModal'
@@ -19,7 +31,14 @@ import { useTimedToast } from '../hooks/useTimedToast'
 
 const NO_EVENTS: CalendarEventData[] = []
 
-// CAL-01·03·04·05·08 캘린더 탭: /workspaces/:teamId/calendar (월간 보기만, 주간 보기 CAL-02는 2차)
+// 양의 정수 문자열만 eventId로 인정한다 (빈 값·문자·음수·소수 무시)
+function parseEventId(raw: string | null) {
+  if (!raw || !/^[1-9]\d*$/.test(raw)) return null
+  const id = Number(raw)
+  return Number.isSafeInteger(id) ? id : null
+}
+
+// CAL-01·03·04·05·07·08 캘린더 탭: /workspaces/:teamId/calendar (월간 보기만, 주간 보기 CAL-02는 2차)
 export default function WorkspaceCalendarPage() {
   const { teamId } = useWorkspace()
   // 팀이 바뀌면 보던 달·모달·토스트까지 처음부터
@@ -29,11 +48,30 @@ export default function WorkspaceCalendarPage() {
 function CalendarTab() {
   const { teamId, summary } = useWorkspace()
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
   const toast = useTimedToast()
-  const dialog = useCalendarDialog({ showToast: toast.show })
+  const { show: showToast } = toast
+  const dialog = useCalendarDialog({ showToast })
   const calendarRef = useRef<FullCalendar>(null)
   const [range, setRange] = useState<CalendarRange | null>(null)
   const [title, setTitle] = useState('')
+
+  const aliveRef = useRef(true)
+  const handledKeyRef = useRef<string | null>(null)
+  const requestSeqRef = useRef(0)
+  const openEventRef = useRef(dialog.openDay)
+
+  useEffect(() => {
+    openEventRef.current = dialog.openDay
+  }, [dialog.openDay])
+
+  useEffect(() => {
+    aliveRef.current = true
+    return () => {
+      aliveRef.current = false
+    }
+  }, [])
 
   const query = useCalendarEvents(teamId, range)
   const events = query.data ?? NO_EVENTS
@@ -50,11 +88,123 @@ function CalendarTab() {
   }, [])
 
   const calendarApi = () => calendarRef.current?.getApi()
+  const cancelAlarmLink = () => {
+    requestSeqRef.current += 1
+  }
+
+  // CAL-07 ④·CAL-03 ⑧: 알림 링크(?eventId=)로 들어오면 해당 달로 옮기고 그 일정 카드를 선택해 연다
+  const rawEventId = searchParams.get('eventId')
+  useEffect(() => {
+    if (rawEventId === null) {
+      handledKeyRef.current = null
+      return
+    }
+
+    // 같은 내비게이션(StrictMode 이중 실행 포함)에서 같은 eventId를 두 번 처리하지 않는다
+    const token = `${location.key}:${rawEventId}`
+    if (handledKeyRef.current === token) return
+    handledKeyRef.current = token
+
+    // 처리 시작 시 URL에서 eventId만 지운다 (다른 쿼리는 유지)
+    setSearchParams(
+      (prev) => {
+        if (!prev.has('eventId')) return prev
+        const next = new URLSearchParams(prev)
+        next.delete('eventId')
+        return next
+      },
+      { replace: true },
+    )
+
+    const eventId = parseEventId(rawEventId)
+    if (eventId === null) return
+
+    const seq = ++requestSeqRef.current
+
+    void (async () => {
+      let event: CalendarEventData
+      try {
+        event = await getEvent(eventId)
+      } catch (error) {
+        if (!aliveRef.current || seq !== requestSeqRef.current) return
+        const { code } = getApiError(error)
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined
+        if (code === 'NOT_TEAM_MEMBER') {
+          // 현재 팀에서 빠졌으면 summary가 403이 되어 WorkspaceLayout이 권한 없음 화면으로 바꾼다.
+          // 현재 팀원이 그대로면 다른 팀 일정이므로 삭제된 일정 안내를 띄운다.
+          void queryClient
+            .invalidateQueries({ queryKey: workspaceKeys.summary(teamId) })
+            .then(() => {
+              if (!aliveRef.current || seq !== requestSeqRef.current) return
+              if (queryClient.getQueryState(workspaceKeys.summary(teamId))?.status === 'success') {
+                showToast(GONE_MESSAGE)
+              }
+            })
+          return
+        }
+        if (code === 'RESOURCE_NOT_FOUND' || status === 404 || status === 403) {
+          showToast(GONE_MESSAGE)
+          return
+        }
+        showToast(getErrorMessage(error))
+        return
+      }
+
+      if (!aliveRef.current || seq !== requestSeqRef.current) return
+
+      const api = calendarApi()
+      if (!api) return
+
+      const startDay = datePart(event.startAt)
+      const prevDate = api.getDate()
+
+      // FullCalendar를 시작일이 있는 달로 이동하고, TeamCalendar datesSet과 같은 helper로 range를 구한다
+      api.gotoDate(startDay)
+      const targetRange = rangeFromView(api.view.activeStart, api.view.activeEnd)
+      setRange((current) =>
+        current?.from === targetRange.from && current.to === targetRange.to ? current : targetRange,
+      )
+
+      let monthEvents: CalendarEventData[]
+      try {
+        monthEvents = await queryClient.fetchQuery({
+          queryKey: calendarKeys.range(teamId, targetRange),
+          queryFn: () => fetchEvents(teamId, targetRange.from, targetRange.to),
+        })
+      } catch {
+        // 목록 조회 실패는 useCalendarEvents의 기존 오류 배너·NOT_TEAM_MEMBER 처리에 맡긴다
+        return
+      }
+
+      if (!aliveRef.current || seq !== requestSeqRef.current) return
+
+      if (!monthEvents.some((item) => item.id === event.id)) {
+        // 다른 팀 일정(두 팀 모두 속한 경우)이거나 방금 삭제된 일정: 원래 보던 달 유지 + 안내
+        api.gotoDate(prevDate)
+        showToast(GONE_MESSAGE)
+        return
+      }
+
+      // 일정 막대 클릭(onEventClick)과 같은 흐름으로 그날 팝업과 일정 카드 선택을 연다
+      openEventRef.current(startDay, event.id)
+    })()
+  }, [rawEventId, location.key, setSearchParams, teamId, queryClient, showToast])
 
   // CAL-01 ⑥: 일정이 있는 날은 그날 팝업, 빈 날은 그 날짜로 새 일정
   const handleDayClick = (day: string) => {
+    cancelAlarmLink()
     if (eventsOnDay(events, day).length > 0) dialog.openDay(day)
     else dialog.openCreate(day)
+  }
+
+  const handleEventClick = (day: string, eventId: number) => {
+    cancelAlarmLink()
+    dialog.openDay(day, eventId)
+  }
+
+  const handleMoreClick = (day: string) => {
+    cancelAlarmLink()
+    dialog.openDay(day)
   }
 
   const { state } = dialog
@@ -126,10 +276,22 @@ function CalendarTab() {
       >
         <CalendarToolbar
           title={title}
-          onToday={() => calendarApi()?.today()}
-          onPrev={() => calendarApi()?.prev()}
-          onNext={() => calendarApi()?.next()}
-          onCreate={() => dialog.openCreate()}
+          onToday={() => {
+            cancelAlarmLink()
+            calendarApi()?.today()
+          }}
+          onPrev={() => {
+            cancelAlarmLink()
+            calendarApi()?.prev()
+          }}
+          onNext={() => {
+            cancelAlarmLink()
+            calendarApi()?.next()
+          }}
+          onCreate={() => {
+            cancelAlarmLink()
+            dialog.openCreate()
+          }}
         />
         {query.isError && !notMember && (
           // WS-07 ③ 불러오기 실패
@@ -156,8 +318,8 @@ function CalendarTab() {
             events={events}
             onDatesSet={handleDatesSet}
             onDayClick={handleDayClick}
-            onEventClick={dialog.openDay}
-            onMoreClick={dialog.openDay}
+            onEventClick={handleEventClick}
+            onMoreClick={handleMoreClick}
           />
         </section>
       </div>

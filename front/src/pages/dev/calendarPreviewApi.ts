@@ -146,6 +146,17 @@ function createEvents(): StoredEvent[] {
       'PURPLE',
       OTHER_ID,
     ),
+    // 다음 달 일정 (알림 링크 ?eventId=14 다른 달 이동 확인용)
+    timed(
+      14,
+      '최종 발표 리허설',
+      day(15, 1),
+      '14:00',
+      '15:30',
+      'GREEN',
+      LEADER_ID,
+      '발표 자료와 시연 순서 점검',
+    ),
   ]
 }
 
@@ -253,10 +264,14 @@ function createHandler(view: PreviewView) {
       return { status: 200, data: items }
     }
 
-    const event = events.find((item) => item.id === Number(url.split('/').pop()))
-    return event
-      ? { status: 200, data: toResponse(event) }
-      : { status: 404, code: 'RESOURCE_NOT_FOUND' }
+    if (url.startsWith('/api/events/')) {
+      const event = events.find((item) => item.id === Number(url.split('/').pop()))
+      return event
+        ? { status: 200, data: toResponse(event) }
+        : { status: 404, code: 'RESOURCE_NOT_FOUND' }
+    }
+
+    return { status: 404, code: 'RESOURCE_NOT_FOUND' }
   }
 }
 
