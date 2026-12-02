@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../../components/ui/Button'
 import { Link } from 'react-router'
 import { getErrorMessage } from '../../../api/errors'
-import { useMarkAllRead, useRecentNotifications, useUnreadCount } from '../hooks'
+import { notificationKeys, useMarkAllRead, useRecentNotifications, useUnreadCount } from '../hooks'
 import { NotificationRow } from './NotificationRow'
 
 function BellIcon() {
@@ -26,11 +27,16 @@ function BellIcon() {
 // NOTI-03 종 + 빨간 숫자(99+) / NOTI-02 드롭다운 (Figma 14)
 export function NotificationBell({ onError }: { onError?: (message: string) => void }) {
   const [open, setOpen] = useState(false)
+  const queryClient = useQueryClient()
   const ref = useRef<HTMLDivElement>(null)
   const unread = useUnreadCount()
   const recent = useRecentNotifications(open)
   const markAll = useMarkAllRead()
   const count = unread.data ?? 0
+
+  useEffect(() => {
+    if (open) void queryClient.invalidateQueries({ queryKey: notificationKeys.unread })
+  }, [open, queryClient])
 
   // ⑤ 바깥을 누르거나 Esc
   useEffect(() => {

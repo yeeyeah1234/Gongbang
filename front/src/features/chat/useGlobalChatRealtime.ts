@@ -2,6 +2,7 @@ import type { Client, StompSubscription } from '@stomp/stompjs'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { workspaceKeys } from '../workspace/hooks'
+import { refreshNotificationData } from '../notification/hooks'
 import { useFloatingChatStore } from './floatingStore'
 import {
   appendChatMessageToCache,
@@ -83,6 +84,11 @@ export function useGlobalChatRealtime({
           connectedClient.subscribe(`/sub/members/${myMemberId}/events`, (frame) => {
             const event = safeJsonParse<UserEventPayload>(frame)
             if (!event) return
+
+            if (event.type === 'NOTIFICATION_CREATED') {
+              void refreshNotificationData(queryClient)
+              return
+            }
 
             if (event.type === 'CHAT_MESSAGE' && event.payload) {
               const payload = event.payload as unknown as ChatMemberEventPayload
@@ -186,6 +192,8 @@ export function useGlobalChatRealtime({
         }
 
         const isReconnect = hasConnectedOnce
+        // 최초 연결 전·재연결 중 놓친 알림도 서버 값으로 맞춘다.
+        void refreshNotificationData(queryClient)
         hasConnectedOnce = true
         if (isReconnect) {
           void queryClient.invalidateQueries({ queryKey: chatKeys.myRooms() })

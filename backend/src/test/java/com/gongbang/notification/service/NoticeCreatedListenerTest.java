@@ -49,7 +49,14 @@ class NoticeCreatedListenerTest {
         when(teams.findActiveMemberIdsByRole(10L, TeamRole.MEMBER)).thenReturn(List.of(2L, 3L, 4L));
         when(members.findActiveMember(3L)).thenReturn(Optional.of(mock(Member.class)));
         when(members.findActiveMember(4L)).thenReturn(Optional.empty());
-        when(notifications.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(notifications.save(any()))
+                .thenAnswer(
+                        invocation -> {
+                            Notification saved = invocation.getArgument(0);
+                            org.springframework.test.util.ReflectionTestUtils.setField(
+                                    saved, "id", 101L);
+                            return saved;
+                        });
 
         try (var context = new AnnotationConfigApplicationContext()) {
             context.register(TransactionConfig.class);
@@ -62,7 +69,8 @@ class NoticeCreatedListenerTest {
                                     notifications,
                                     mock(NotificationSettingRepository.class),
                                     members,
-                                    mock(EmailOutboxService.class)));
+                                    mock(EmailOutboxService.class),
+                                    mock(com.gongbang.global.websocket.UserEventPublisher.class)));
             context.register(
                     TeamMemberService.class,
                     NoticeNotificationService.class,

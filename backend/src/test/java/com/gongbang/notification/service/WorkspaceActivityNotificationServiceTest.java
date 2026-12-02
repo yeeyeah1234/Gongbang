@@ -31,7 +31,12 @@ class WorkspaceActivityNotificationServiceTest {
     final CalendarService calendar = mock(CalendarService.class);
     final WorkspaceActivityNotificationService service =
             new WorkspaceActivityNotificationService(
-                    new NotificationService(repository, settings, memberLookup, emails),
+                    new NotificationService(
+                            repository,
+                            settings,
+                            memberLookup,
+                            emails,
+                            mock(com.gongbang.global.websocket.UserEventPublisher.class)),
                     teams,
                     members,
                     calendar,
@@ -43,7 +48,14 @@ class WorkspaceActivityNotificationServiceTest {
         when(memberLookup.findActiveMember(any()))
                 .thenReturn(
                         Optional.of(Member.createEmailMember("member@example.com", "hash", "회원")));
-        when(repository.save(any(Notification.class))).thenAnswer(i -> i.getArgument(0));
+        when(repository.save(any(Notification.class)))
+                .thenAnswer(
+                        i -> {
+                            Notification saved = i.getArgument(0);
+                            org.springframework.test.util.ReflectionTestUtils.setField(
+                                    saved, "id", 101L);
+                            return saved;
+                        });
     }
 
     CalendarEventChangedEvent changed(CalendarEventChangeType type) {
