@@ -1,5 +1,6 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { apiClient } from '../../api/client'
+import type { TeamMemberApiItem } from '../../features/chat/types'
 import type {
   DocumentListItem,
   DocumentRenameRequest,
@@ -7,14 +8,15 @@ import type {
 import { strip, textLength } from '../../features/workspace/notice/validation'
 import { nowKstDateTime } from '../../features/workspace/sidebar/relativeTime'
 
-// 개발 전용: /dev/document-preview가 떠 있는 동안만 팀 요약·문서 API를 메모리 데이터로 답한다.
+// 개발 전용: /dev/document-preview가 떠 있는 동안만 팀 요약·팀원·문서 API를 메모리 데이터로 답한다.
 export type PreviewView = 'normal' | 'empty' | 'error' | 'member'
 
 export const PREVIEW_TEAM_ID = 0
 const LEADER_ID = 1
 const MEMBER_ID = 2
 const OTHER_ID = 3
-const NICKNAMES: Record<number, string> = { 1: '김하늘', 2: '이바다', 3: '박산들' }
+const LEFT_ID = 4 // 팀을 나간 회원 (팀원 목록에 없음)
+const NICKNAMES: Record<number, string> = { 1: '김하늘', 2: '이바다', 3: '박산들', 4: '정하현' }
 const STALE_PERMISSION_ID = 90 // 삭제 버튼이 보이지만 삭제 시 403 NOT_DOCUMENT_AUTHOR 후 권한 갱신
 const GONE_ON_WRITE_ID = 91 // 이름 바꾸기·삭제 시 404 RESOURCE_NOT_FOUND
 const MAX_DOCUMENTS = 50
@@ -40,6 +42,7 @@ const MESSAGES: Record<string, string> = {
 interface StoredDocument {
   id: number
   title: string
+  updatedBy: number | null
   updatedByNickname: string
   updatedAt: string
   createdBy: number | null
@@ -58,6 +61,7 @@ function createInitialDocuments(): StoredDocument[] {
     {
       id: 10,
       title: '공모전 기획서 초안',
+      updatedBy: LEADER_ID,
       updatedByNickname: NICKNAMES[LEADER_ID],
       updatedAt: kstAgo(20 * 1000),
       createdBy: LEADER_ID,
@@ -65,6 +69,7 @@ function createInitialDocuments(): StoredDocument[] {
     {
       id: 9,
       title: '1주차 회의록',
+      updatedBy: MEMBER_ID,
       updatedByNickname: NICKNAMES[MEMBER_ID],
       updatedAt: kstAgo(12 * MIN),
       createdBy: MEMBER_ID,
@@ -72,6 +77,7 @@ function createInitialDocuments(): StoredDocument[] {
     {
       id: 8,
       title: '역할 분담 및 일정 정리',
+      updatedBy: OTHER_ID,
       updatedByNickname: NICKNAMES[OTHER_ID],
       updatedAt: kstAgo(3 * HOUR),
       createdBy: OTHER_ID,
@@ -79,14 +85,25 @@ function createInitialDocuments(): StoredDocument[] {
     {
       id: 7,
       title: '제목이아주길어서사이드바에서한줄로잘리고말줄임표가나와야하는문서제목테스트입니다',
+      updatedBy: LEADER_ID,
       updatedByNickname: NICKNAMES[LEADER_ID],
       // 어제(KST)면서 24시간 이상 지난 시각
       updatedAt: kstAgo(26 * HOUR),
       createdBy: LEADER_ID,
     },
     {
+      // WS-06 ③: 팀을 나간 회원이 수정한 문서 → 「정하현 (나간 팀원)」
+      id: 5,
+      title: '나간 팀원이 수정한 문서',
+      updatedBy: LEFT_ID,
+      updatedByNickname: NICKNAMES[LEFT_ID],
+      updatedAt: kstAgo(5 * DAY),
+      createdBy: LEFT_ID,
+    },
+    {
       id: 6,
       title: '참고 자료 모음',
+      updatedBy: null,
       updatedByNickname: '탈퇴한 사용자',
       updatedAt: kstAgo(7 * DAY),
       createdBy: null,
@@ -94,6 +111,7 @@ function createInitialDocuments(): StoredDocument[] {
     {
       id: STALE_PERMISSION_ID,
       title: '권한이 바뀐 문서 (삭제 시 403)',
+      updatedBy: OTHER_ID,
       updatedByNickname: NICKNAMES[OTHER_ID],
       updatedAt: kstAgo(9 * DAY),
       createdBy: OTHER_ID,
@@ -102,6 +120,7 @@ function createInitialDocuments(): StoredDocument[] {
     {
       id: GONE_ON_WRITE_ID,
       title: '이미 지워진 문서 (이름 변경·삭제 시 404)',
+      updatedBy: MEMBER_ID,
       updatedByNickname: NICKNAMES[MEMBER_ID],
       updatedAt: kstAgo(11 * DAY),
       createdBy: MEMBER_ID,
@@ -124,9 +143,19 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
   const me = view === 'member' ? MEMBER_ID : LEADER_ID
   const myNickname = NICKNAMES[me]
 
+  const members: TeamMemberApiItem[] = [LEADER_ID, MEMBER_ID, OTHER_ID].map((memberId) => ({
+    memberId,
+    nickname: NICKNAMES[memberId],
+    profileImageUrl: null,
+    role: memberId === LEADER_ID ? 'LEADER' : 'MEMBER',
+    colorIndex: memberId as TeamMemberApiItem['colorIndex'],
+    desiredRoles: [],
+  }))
+
   const toResponse = (doc: StoredDocument): DocumentListItem => ({
     id: doc.id,
     title: doc.title,
+    updatedBy: doc.updatedBy,
     updatedByNickname: doc.updatedByNickname,
     updatedAt: doc.updatedAt,
     createdBy: doc.createdBy,
@@ -151,6 +180,10 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
 
     if (view === 'error') return { status: 500, code: 'INTERNAL_SERVER_ERROR' }
 
+    if (method === 'get' && url === `/api/teams/${PREVIEW_TEAM_ID}/members`) {
+      return { status: 200, data: members }
+    }
+
     if (method === 'get' && url === `/api/teams/${PREVIEW_TEAM_ID}/documents`) {
       return { status: 200, data: docs.map(toResponse) }
     }
@@ -162,6 +195,7 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
       docs.unshift({
         id,
         title,
+        updatedBy: me,
         updatedByNickname: myNickname,
         updatedAt: nowKstDateTime(),
         createdBy: me,
@@ -183,6 +217,7 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
       docs.unshift({
         id,
         title,
+        updatedBy: me,
         updatedByNickname: myNickname,
         updatedAt: nowKstDateTime(),
         createdBy: me,
@@ -204,6 +239,7 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
       const nextTitle = trimmed.length > 0 ? trimmed : '제목 없는 문서'
       if (doc.title !== nextTitle) {
         doc.title = nextTitle
+        doc.updatedBy = me
         doc.updatedByNickname = myNickname
         doc.updatedAt = nowKstDateTime()
         docs = [doc, ...docs.filter((item) => item.id !== doc.id)]
@@ -243,7 +279,9 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
   }
 
   const interceptorId = apiClient.interceptors.request.use((config) => {
-    const isPreviewApi = /^\/api\/(teams\/0($|\/documents)|documents\/)/.test(config.url ?? '')
+    const isPreviewApi = /^\/api\/(teams\/0($|\/documents|\/members)|documents\/)/.test(
+      config.url ?? '',
+    )
     return isPreviewApi ? Object.assign(config, { adapter }) : config
   })
 
@@ -255,6 +293,7 @@ export function installDocumentPreviewApi(view: PreviewView): DocumentPreviewCon
         docs.push({
           id,
           title: `채워진 문서 ${docs.length + 1}`,
+          updatedBy: LEADER_ID,
           updatedByNickname: NICKNAMES[LEADER_ID],
           updatedAt: kstAgo(15 * 24 * 60 * 60 * 1000),
           createdBy: LEADER_ID,

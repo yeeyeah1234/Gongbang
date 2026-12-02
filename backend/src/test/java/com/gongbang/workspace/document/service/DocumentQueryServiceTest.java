@@ -70,8 +70,24 @@ class DocumentQueryServiceTest {
 
         assertThat(result)
                 .containsExactly(
-                        new DocumentListItemResponse(2L, "내 문서", "탈퇴한 사용자", AT, ME, true),
-                        new DocumentListItemResponse(1L, "남의 문서", "나", AT, OTHER_ID, false));
+                        new DocumentListItemResponse(2L, "내 문서", OTHER_ID, "탈퇴한 사용자", AT, ME, true),
+                        new DocumentListItemResponse(1L, "남의 문서", ME, "나", AT, OTHER_ID, false));
+    }
+
+    @Test
+    @DisplayName("목록: updatedBy가 null이면 updatedBy null·닉네임 「탈퇴한 사용자」로 내려준다")
+    void 목록_수정자_없으면_null() {
+        when(documentRepository.findSummaries(TEAM_ID))
+                .thenReturn(List.of(new DocumentSummary(3L, "수정자 없는 문서", ME, null, AT)));
+        when(teamMemberService.isLeader(TEAM_ID, ME)).thenReturn(false);
+
+        List<DocumentListItemResponse> result = documentQueryService.getDocuments(ME, TEAM_ID);
+
+        assertThat(result)
+                .containsExactly(
+                        new DocumentListItemResponse(
+                                3L, "수정자 없는 문서", null, "탈퇴한 사용자", AT, ME, true));
+        verifyNoInteractions(memberService);
     }
 
     @Test

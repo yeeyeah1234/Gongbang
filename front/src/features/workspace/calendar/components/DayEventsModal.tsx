@@ -4,6 +4,7 @@ import { Badge } from '../../../../components/ui/Badge'
 import { Button } from '../../../../components/ui/Button'
 import { Modal } from '../../../../components/ui/Modal'
 import { LockIcon } from '../../components/WorkspaceIcons'
+import { formatMemberName, type LeftMemberChecker } from '../../useLeftMemberCheck'
 import { eventColorClasses, isAutoEvent } from '../colors'
 import { formatDayTitle, formatTimeRange } from '../dates'
 import type { CalendarEventData } from '../types'
@@ -15,6 +16,7 @@ interface DayEventsModalProps {
   selectedId: number | null
   // 자동 일정 「공모전 상세 보기」 링크. 외부 공모전이면 null
   contestId: number | null
+  isLeftMember?: LeftMemberChecker
   onSelect: (eventId: number) => void
   onEdit: (event: CalendarEventData) => void
   onDelete: (event: CalendarEventData) => void
@@ -25,10 +27,11 @@ interface EventCardProps {
   event: CalendarEventData
   selected: boolean
   contestId: number | null
+  isLeftMember?: LeftMemberChecker
   onSelect: () => void
 }
 
-function EventCard({ event, selected, contestId, onSelect }: EventCardProps) {
+function EventCard({ event, selected, contestId, isLeftMember, onSelect }: EventCardProps) {
   const auto = isAutoEvent(event)
   const { solid } = eventColorClasses(event)
 
@@ -72,7 +75,14 @@ function EventCard({ event, selected, contestId, onSelect }: EventCardProps) {
             </Link>
           )
         ) : (
-          <p className="text-small text-text-sub">{event.authorNickname}</p>
+          <p className="text-small text-text-sub">
+            {event.authorNickname
+              ? formatMemberName(
+                  event.authorNickname,
+                  isLeftMember?.(event.createdBy, event.authorNickname) ?? false,
+                )
+              : null}
+          </p>
         )}
       </div>
     </article>
@@ -85,6 +95,7 @@ export function DayEventsModal({
   events,
   selectedId,
   contestId,
+  isLeftMember,
   onSelect,
   onEdit,
   onDelete,
@@ -143,6 +154,7 @@ export function DayEventsModal({
                 event={event}
                 selected={event.id === selected?.id}
                 contestId={contestId}
+                isLeftMember={isLeftMember}
                 onSelect={() => onSelect(event.id)}
               />
             </li>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { PinIcon } from '../../../../components/icons/Icons'
+import { formatMemberName, type LeftMemberChecker } from '../../useLeftMemberCheck'
 import { formatNoticeDate } from '../format'
 import type { NoticeListItemData } from '../types'
 
@@ -7,10 +8,15 @@ interface NoticeListItemProps {
   notice: NoticeListItemData
   to: string
   selected: boolean
+  isLeftMember?: LeftMemberChecker
 }
 
 // NTC-01 목록 한 칸
-export function NoticeListItem({ notice, to, selected }: NoticeListItemProps) {
+export function NoticeListItem({ notice, to, selected, isLeftMember }: NoticeListItemProps) {
+  const authorName = formatMemberName(
+    notice.author.nickname,
+    isLeftMember?.(notice.author.memberId, notice.author.nickname) ?? false,
+  )
   return (
     <li>
       <Link
@@ -38,7 +44,7 @@ export function NoticeListItem({ notice, to, selected }: NoticeListItemProps) {
         </span>
         <span className="truncate text-small text-text">{notice.preview}</span>
         <span className="truncate text-small text-text-sub">
-          {notice.author.nickname} · {formatNoticeDate(notice.createdAt)}
+          {authorName} · {formatNoticeDate(notice.createdAt)}
         </span>
       </Link>
     </li>
