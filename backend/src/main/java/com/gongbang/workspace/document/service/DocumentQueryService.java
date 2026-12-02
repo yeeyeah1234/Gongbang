@@ -35,17 +35,26 @@ public class DocumentQueryService {
 
         boolean leader = teamMemberService.isLeader(teamId, memberId);
         Set<Long> editorIds =
-                summaries.stream().map(DocumentSummary::updatedBy).collect(Collectors.toSet());
-        Map<Long, MemberProfileSummary> editors = memberService.getProfileSummaries(editorIds);
+                summaries.stream()
+                        .map(DocumentSummary::updatedBy)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toSet());
+        Map<Long, MemberProfileSummary> editors =
+                editorIds.isEmpty() ? Map.of() : memberService.getProfileSummaries(editorIds);
         return summaries.stream()
                 .map(
-                        summary ->
-                                DocumentListItemResponse.of(
-                                        summary,
-                                        // 탈퇴·삭제된 회원도 MemberService가 「탈퇴한 사용자」로 채워 준다 (#120에서 각자 넣던
-                                        // 문자열을 뺌)
-                                        editors.get(summary.updatedBy()).nickname(),
-                                        leader || Objects.equals(summary.createdBy(), memberId)))
+                        summary -> {
+                            MemberProfileSummary editor =
+                                    summary.updatedBy() == null
+                                            ? null
+                                            : editors.get(summary.updatedBy());
+                            return DocumentListItemResponse.of(
+                                    summary,
+                                    // 탈퇴·삭제된 회원도 MemberService가 「탈퇴한 사용자」로 채워 준다 (#120에서 각자 넣던
+                                    // 문자열을 뺌)
+                                    editor == null ? "탈퇴한 사용자" : editor.nickname(),
+                                    leader || Objects.equals(summary.createdBy(), memberId));
+                        })
                 .toList();
     }
 }

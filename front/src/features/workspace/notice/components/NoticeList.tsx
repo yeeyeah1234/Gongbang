@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../../../components/ui/Button'
+import type { LeftMemberChecker } from '../../useLeftMemberCheck'
 import type { useNoticeList } from '../hooks'
 import type { NoticeListItemData } from '../types'
 import { NoticeListItem } from './NoticeListItem'
@@ -12,6 +13,7 @@ interface NoticeListProps {
   selectedId: number | null
   busy: boolean
   isWide?: boolean
+  isLeftMember?: LeftMemberChecker
   // 팀장일 때만 넘긴다
   onCreate?: () => void
 }
@@ -27,6 +29,7 @@ export function NoticeList({
   selectedId,
   busy,
   isWide = true,
+  isLeftMember,
   onCreate,
 }: NoticeListProps) {
   const {
@@ -81,6 +84,7 @@ export function NoticeList({
                   notice={notice}
                   to={`${basePath}/${notice.noticeId}`}
                   selected={notice.noticeId === selectedId}
+                  isLeftMember={isLeftMember}
                 />
               ))}
             </ul>

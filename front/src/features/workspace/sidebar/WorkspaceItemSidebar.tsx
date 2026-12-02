@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { PlusIcon } from '../../../components/icons/Icons'
 import { Button } from '../../../components/ui/Button'
 import { NoticeError, NoticeSkeleton } from '../notice/components/NoticeStates'
+import type { LeftMemberChecker } from '../useLeftMemberCheck'
 import { useMinuteTick } from './relativeTime'
 import type { WorkspaceSidebarItem, WorkspaceSidebarLabels } from './types'
 import { WorkspaceItemRow } from './WorkspaceItemRow'
@@ -17,6 +18,7 @@ interface WorkspaceItemSidebarProps {
   duplicating?: boolean
   labels: WorkspaceSidebarLabels
   maxTitleLength?: number
+  isLeftMember?: LeftMemberChecker
   onRetry: () => void
   onCreate: () => void
   onStartRename: (id: number) => void
@@ -39,6 +41,7 @@ export function WorkspaceItemSidebar({
   duplicating = false,
   labels,
   maxTitleLength,
+  isLeftMember,
   onRetry,
   onCreate,
   onStartRename,
@@ -93,6 +96,7 @@ export function WorkspaceItemSidebar({
                   now={now}
                   labels={labels}
                   maxTitleLength={maxTitleLength}
+                  isLeftMember={isLeftMember}
                   duplicateDisabled={duplicating || duplicateDisabledReason !== undefined}
                   duplicateDisabledReason={duplicateDisabledReason}
                   onToggleMenu={toggleMenu}

@@ -2,6 +2,7 @@
 export interface DocumentListItem {
   id: number
   title: string
+  updatedBy: number | null
   updatedByNickname: string
   updatedAt: string
   createdBy: number | null

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { getApiError, getErrorMessage } from '../api/errors'
 import { Toast } from '../components/ui/Toast'
@@ -30,6 +30,7 @@ import type {
   WorkspaceSidebarLabels,
 } from '../features/workspace/sidebar/types'
 import { WorkspaceItemSidebar } from '../features/workspace/sidebar/WorkspaceItemSidebar'
+import { useLeftMemberCheck } from '../features/workspace/useLeftMemberCheck'
 import { useIsWide } from '../hooks/useIsWide'
 import { useTimedToast } from '../hooks/useTimedToast'
 
@@ -92,6 +93,19 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
 
   const listQuery = useDocumentList(teamId)
   const documents = listQuery.data
+  const isLeftMember = useLeftMemberCheck(teamId)
+  const sidebarItems = useMemo<WorkspaceSidebarItem[] | undefined>(
+    () =>
+      documents?.map((doc) => ({
+        id: doc.id,
+        title: doc.title,
+        updatedByMemberId: doc.updatedBy,
+        updatedByNickname: doc.updatedByNickname,
+        updatedAt: doc.updatedAt,
+        canDelete: doc.canDelete,
+      })),
+    [documents],
+  )
   const refreshDocuments = useRefreshDocuments(teamId)
   const createMutation = useCreateDocument()
   const copyMutation = useCopyDocument()
@@ -226,6 +240,7 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
         const created: DocumentListItem = {
           id: documentId,
           title,
+          updatedBy: summary.myMemberId,
           updatedByNickname: loginMember?.nickname ?? '나',
           updatedAt: nowKstDateTime(),
           createdBy: summary.myMemberId,
@@ -293,6 +308,7 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
         const copied: DocumentListItem = {
           id: documentId,
           title,
+          updatedBy: summary.myMemberId,
           updatedByNickname: loginMember?.nickname ?? '나',
           updatedAt: nowKstDateTime(),
           createdBy: summary.myMemberId,
@@ -443,7 +459,7 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
           <section className="-mx-6 -my-6 flex flex-1 flex-col bg-surface lg:mx-0 lg:my-0 lg:min-h-0 lg:flex-row lg:overflow-hidden lg:rounded-card lg:border lg:border-line">
             {showList && (
               <WorkspaceItemSidebar
-                items={documents}
+                items={sidebarItems}
                 isError={listQuery.isError}
                 basePath={basePath}
                 selectedId={selectedId}
@@ -452,6 +468,7 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
                 renaming={renameMutation.isPending}
                 duplicating={copyMutation.isPending}
                 labels={DOCUMENT_LABELS}
+                isLeftMember={isLeftMember}
                 onRetry={() => listQuery.refetch()}
                 onCreate={handleCreate}
                 onStartRename={(id) => setRenamingId(id)}

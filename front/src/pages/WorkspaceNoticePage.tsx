@@ -25,6 +25,7 @@ import {
 import { useNoticeActions } from '../features/workspace/notice/useNoticeActions'
 import { GONE_MESSAGE, useNoticeDialog } from '../features/workspace/notice/useNoticeDialog'
 import { useNoticeEditor } from '../features/workspace/notice/useNoticeEditor'
+import { useLeftMemberCheck } from '../features/workspace/useLeftMemberCheck'
 import { useIsWide } from '../hooks/useIsWide'
 import { useTimedToast } from '../hooks/useTimedToast'
 
@@ -57,6 +58,7 @@ function NoticeTab({ basePath }: { basePath: string }) {
 
   const selectedId = parseNoticeId(param)
   const list = useNoticeList(teamId)
+  const isLeftMember = useLeftMemberCheck(teamId)
   const dialog = useNoticeDialog({ basePath, selectedId, showToast: toast.show })
   const editor = useNoticeEditor({ dialog, basePath, selectedId, isWide })
   const actions = useNoticeActions({ dialog, list, basePath, selectedId, isWide })
@@ -152,7 +154,7 @@ function NoticeTab({ basePath }: { basePath: string }) {
             onDelete: () => actions.requestDelete(notice),
           }
         : undefined
-      return <NoticeDetail notice={notice} actions={detailActions} />
+      return <NoticeDetail notice={notice} isLeftMember={isLeftMember} actions={detailActions} />
     }
     if (detail.isError) return <NoticeError onRetry={() => detail.refetch()} />
     return <NoticeSkeleton />
@@ -243,6 +245,7 @@ function NoticeTab({ basePath }: { basePath: string }) {
                 selectedId={selectedId}
                 busy={dialog.busy}
                 isWide={isWide}
+                isLeftMember={isLeftMember}
                 onCreate={onCreate}
               />
             )}

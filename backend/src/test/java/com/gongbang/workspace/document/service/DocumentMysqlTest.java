@@ -211,6 +211,7 @@ class DocumentMysqlTest {
         DocumentListItemResponse renamed = list.get(0);
         assertThat(renamed.title()).isEqualTo("팀원이 고친 제목");
         assertThat(renamed.createdBy()).isEqualTo(leaderId);
+        assertThat(renamed.updatedBy()).isEqualTo(memberId);
         assertThat(renamed.updatedByNickname()).startsWith("dc");
         assertThat(renamed.updatedAt()).isEqualTo(LocalDateTime.of(2026, 11, 22, 9, 0));
         // 팀원은 자기 문서만 지울 수 있다
