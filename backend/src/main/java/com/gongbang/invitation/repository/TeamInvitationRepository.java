@@ -43,5 +43,21 @@ public interface TeamInvitationRepository extends JpaRepository<TeamInvitation, 
     List<TeamInvitation> findByPostIdAndStatusForUpdate(
             @Param("postId") Long postId, @Param("status") InvitationStatus status);
 
+    /** MY-11: 이 회원이 해당 상태로 받은 초대의 모집글 ID. 탈퇴 때 모집글을 먼저 잠그려고 값으로만 읽는다. */
+    @Query(
+            "select i.postId from TeamInvitation i"
+                    + " where i.inviteeId = :inviteeId and i.status = :status")
+    List<Long> findPostIdsByInviteeIdAndStatus(
+            @Param("inviteeId") Long inviteeId, @Param("status") InvitationStatus status);
+
+    /** MY-11: 이 회원이 받은 해당 상태 초대를 모두 잠근다 (모집글 행을 잠근 뒤에 부른다). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "select i from TeamInvitation i"
+                    + " where i.inviteeId = :inviteeId and i.status = :status"
+                    + " order by i.postId asc, i.id asc")
+    List<TeamInvitation> findByInviteeIdAndStatusForUpdate(
+            @Param("inviteeId") Long inviteeId, @Param("status") InvitationStatus status);
+
     List<TeamInvitation> findByIdIn(Collection<Long> ids);
 }

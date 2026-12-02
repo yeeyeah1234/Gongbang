@@ -2,6 +2,7 @@ package com.gongbang.team.service;
 
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
+import com.gongbang.invitation.service.InvitationCancelService;
 import com.gongbang.member.domain.Member;
 import com.gongbang.member.service.MemberLifecycleService;
 import com.gongbang.post.service.PostCommandService;
@@ -25,6 +26,7 @@ public class TeamWithdrawalService {
     private final TeamRepository teams;
     private final TeamMemberRepository memberships;
     private final PostCommandService posts;
+    private final InvitationCancelService invitations;
     private final TeamLeaveService leave;
     private final MemberLifecycleService lifecycle;
 
@@ -33,9 +35,11 @@ public class TeamWithdrawalService {
     public Plan prepare(Long memberId) {
         var before = teams.findWithdrawalTeams(memberId);
         var postIds =
-                java.util.stream.Stream.concat(
+                java.util.stream.Stream.of(
                                 before.stream().map(TeamRepository.ActiveTeamMeta::getPostId),
-                                posts.findPostIdsForWithdrawal(memberId).stream())
+                                posts.findPostIdsForWithdrawal(memberId).stream(),
+                                invitations.findPendingPostIdsByInviteeId(memberId).stream())
+                        .flatMap(java.util.function.Function.identity())
                         .filter(java.util.Objects::nonNull)
                         .distinct()
                         .sorted()
@@ -65,8 +69,9 @@ public class TeamWithdrawalService {
     }
 
     public void leaveAll(Plan plan) {
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
         for (Long teamId : plan.teamIds()) leave.leaveTeam(teamId, plan.member().getId());
-        posts.cleanUpForWithdrawal(
-                plan.member().getId(), plan.postIds(), LocalDateTime.now(ZoneId.of("Asia/Seoul")));
+        posts.cleanUpForWithdrawal(plan.member().getId(), plan.postIds(), now);
+        invitations.cancelPendingByInviteeForWithdrawal(plan.member().getId(), plan.postIds(), now);
     }
 }

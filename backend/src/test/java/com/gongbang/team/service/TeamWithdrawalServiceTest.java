@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
+import com.gongbang.invitation.service.InvitationCancelService;
 import com.gongbang.member.domain.Member;
 import com.gongbang.member.service.MemberLifecycleService;
 import com.gongbang.post.service.PostCommandService;
@@ -27,6 +28,7 @@ class TeamWithdrawalServiceTest {
     @Mock TeamRepository teams;
     @Mock TeamMemberRepository memberships;
     @Mock PostCommandService posts;
+    @Mock InvitationCancelService invitations;
     @Mock TeamLeaveService leave;
     @Mock MemberLifecycleService lifecycle;
     @InjectMocks TeamWithdrawalService service;
@@ -49,6 +51,7 @@ class TeamWithdrawalServiceTest {
         var membership = mock(TeamMember.class);
         when(teams.findWithdrawalTeams(7L)).thenReturn(List.of(meta(1, 20)));
         when(posts.findPostIdsForWithdrawal(7L)).thenReturn(List.of(30L, 20L, 10L));
+        when(invitations.findPendingPostIdsByInviteeId(7L)).thenReturn(List.of(25L, 10L));
         when(teams.findByIdForUpdate(1L)).thenReturn(Optional.of(mock(Team.class)));
         when(lifecycle.activeForWithdrawal(7L)).thenReturn(member);
         when(memberships.findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(1L, 7L))
@@ -60,40 +63,67 @@ class TeamWithdrawalServiceTest {
         var order = inOrder(posts, teams, lifecycle);
         order.verify(posts).lockForWithdrawal(10L);
         order.verify(posts).lockForWithdrawal(20L);
+        order.verify(posts).lockForWithdrawal(25L);
         order.verify(posts).lockForWithdrawal(30L);
         order.verify(teams).findByIdForUpdate(1L);
         order.verify(lifecycle).activeForWithdrawal(7L);
-        assertThat(plan.postIds()).containsExactly(10L, 20L, 30L);
+        assertThat(plan.postIds()).containsExactly(10L, 20L, 25L, 30L);
         assertThat(plan.teamIds()).containsExactly(1L);
     }
 
     @Test
-    void cleansRecruitmentEvenWithoutTeamMembership() {
+    void cleansRecruitmentAndInvitationsEvenWithoutTeamMembership() {
         var member = mock(Member.class);
         when(member.getId()).thenReturn(7L);
         when(posts.findPostIdsForWithdrawal(7L)).thenReturn(List.of(30L, 10L));
+        when(invitations.findPendingPostIdsByInviteeId(7L)).thenReturn(List.of(25L));
         when(lifecycle.activeForWithdrawal(7L)).thenReturn(member);
 
         var plan = service.prepare(7L);
         service.leaveAll(plan);
 
-        var order = inOrder(posts, lifecycle);
+        var order = inOrder(posts, lifecycle, invitations);
         order.verify(posts).lockForWithdrawal(10L);
+        order.verify(posts).lockForWithdrawal(25L);
         order.verify(posts).lockForWithdrawal(30L);
         order.verify(lifecycle).activeForWithdrawal(7L);
-        order.verify(posts).cleanUpForWithdrawal(eq(7L), eq(List.of(10L, 30L)), any());
+        order.verify(posts).cleanUpForWithdrawal(eq(7L), eq(List.of(10L, 25L, 30L)), any());
+        order.verify(invitations)
+                .cancelPendingByInviteeForWithdrawal(eq(7L), eq(List.of(10L, 25L, 30L)), any());
         verifyNoInteractions(leave);
     }
 
     @Test
-    void leavesTeamsBeforeRecruitmentCleanup() {
+    void cancelsPendingInvitationsEvenWithOnlyReceivedInvitations() {
+        var member = mock(Member.class);
+        when(member.getId()).thenReturn(7L);
+        when(invitations.findPendingPostIdsByInviteeId(7L)).thenReturn(List.of(40L, 25L));
+        when(lifecycle.activeForWithdrawal(7L)).thenReturn(member);
+
+        var plan = service.prepare(7L);
+        service.leaveAll(plan);
+
+        var order = inOrder(posts, lifecycle, invitations);
+        order.verify(posts).lockForWithdrawal(25L);
+        order.verify(posts).lockForWithdrawal(40L);
+        order.verify(lifecycle).activeForWithdrawal(7L);
+        order.verify(posts).cleanUpForWithdrawal(eq(7L), eq(List.of(25L, 40L)), any());
+        order.verify(invitations)
+                .cancelPendingByInviteeForWithdrawal(eq(7L), eq(List.of(25L, 40L)), any());
+        verifyNoInteractions(leave);
+    }
+
+    @Test
+    void leavesTeamsBeforeRecruitmentAndInvitationCleanup() {
         var member = mock(Member.class);
         when(member.getId()).thenReturn(7L);
         service.leaveAll(new TeamWithdrawalService.Plan(member, List.of(1L, 2L), List.of(10L)));
-        var order = inOrder(leave, posts);
+        var order = inOrder(leave, posts, invitations);
         order.verify(leave).leaveTeam(1L, 7L);
         order.verify(leave).leaveTeam(2L, 7L);
         order.verify(posts).cleanUpForWithdrawal(eq(7L), eq(List.of(10L)), any());
+        order.verify(invitations)
+                .cancelPendingByInviteeForWithdrawal(eq(7L), eq(List.of(10L)), any());
     }
 
     @Test
@@ -102,6 +132,7 @@ class TeamWithdrawalServiceTest {
         var exception = assertThrows(BusinessException.class, () -> service.prepare(7L));
         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
         verify(posts, never()).cleanUpForWithdrawal(any(), any(), any());
+        verify(invitations, never()).cancelPendingByInviteeForWithdrawal(any(), any(), any());
         verifyNoInteractions(leave);
     }
 }
