@@ -24,6 +24,7 @@ const MAX_SEEN_MESSAGE_IDS = 200
 interface UseGlobalChatRealtimeOptions {
   myMemberId: number | null
   enabled: boolean
+  chatUiEnabled?: boolean
 }
 
 export interface GlobalChatRealtimeBridge {
@@ -39,6 +40,7 @@ export interface GlobalChatRealtimeBridge {
 export function useGlobalChatRealtime({
   myMemberId,
   enabled,
+  chatUiEnabled = true,
 }: UseGlobalChatRealtimeOptions): GlobalChatRealtimeBridge {
   const queryClient = useQueryClient()
   const [connected, setConnected] = useState(false)
@@ -49,6 +51,11 @@ export function useGlobalChatRealtime({
   const clientRef = useRef<Client | null>(null)
   const roomSubRef = useRef<{ roomId: number; sub: StompSubscription } | null>(null)
   const seenMessageIdsRef = useRef<number[]>([])
+  const chatUiEnabledRef = useRef(chatUiEnabled)
+
+  useEffect(() => {
+    chatUiEnabledRef.current = chatUiEnabled
+  }, [chatUiEnabled])
 
   const subscribeActiveRoom = useCallback(
     (client: Client, roomId: number) => {
@@ -64,6 +71,8 @@ export function useGlobalChatRealtime({
         appendChatMessageToCache(queryClient, roomId, msg)
       })
       roomSubRef.current = { roomId, sub }
+      // 관리자 화면에서 구독을 쉬는 동안 도착한 메시지도 복귀 시 보정한다.
+      void queryClient.invalidateQueries({ queryKey: chatKeys.messages(roomId) })
     },
     [queryClient],
   )
@@ -117,10 +126,12 @@ export function useGlobalChatRealtime({
               const isSelfMessage = payload.senderId === myMemberId
               const isSystemMessage = payload.messageType === 'SYSTEM'
               const isViewingInFullPage = store.fullPageViewingRoomId === payload.roomId
-              const isViewingInPopup = store.isOpen && store.activeRoomId === payload.roomId
+              const isViewingInPopup =
+                chatUiEnabledRef.current && store.isOpen && store.activeRoomId === payload.roomId
               const alreadySeen = seenMessageIdsRef.current.includes(payload.messageId)
 
               if (
+                chatUiEnabledRef.current &&
                 !isSelfMessage &&
                 !isSystemMessage &&
                 !isViewingInFullPage &&
@@ -187,7 +198,7 @@ export function useGlobalChatRealtime({
         )
 
         const store = useFloatingChatStore.getState()
-        if (store.isOpen && store.activeRoomId !== null) {
+        if (chatUiEnabledRef.current && store.isOpen && store.activeRoomId !== null) {
           subscribeActiveRoom(connectedClient, store.activeRoomId)
         }
 
@@ -231,7 +242,7 @@ export function useGlobalChatRealtime({
     const client = clientRef.current
     if (!client?.connected) return
 
-    if (!isOpen || activeRoomId === null) {
+    if (!chatUiEnabled || !isOpen || activeRoomId === null) {
       if (roomSubRef.current) {
         unsubscribeSafely(roomSubRef.current.sub)
         roomSubRef.current = null
@@ -240,7 +251,7 @@ export function useGlobalChatRealtime({
     }
 
     subscribeActiveRoom(client, activeRoomId)
-  }, [isOpen, activeRoomId, connected, subscribeActiveRoom])
+  }, [chatUiEnabled, isOpen, activeRoomId, connected, subscribeActiveRoom])
 
   const sendRoomMessage = useCallback((roomId: number, payload: ChatSendPayload): boolean => {
     const client = clientRef.current
