@@ -38,6 +38,8 @@ export function useBoardSidebarItems(
     return boards.map((board) => ({
       id: board.whiteboardId,
       title: board.title,
+      updatedByMemberId:
+        board.lastEditor?.memberId ?? (nicknames.has(board.creatorId) ? board.creatorId : null),
       // TODO(확인 필요): 만든 사람이 팀을 나갔으면 닉네임을 알 수 없어 「-」로 둔다 (명세서에 표시 규칙 없음)
       updatedByNickname: board.lastEditor?.nickname ?? nicknames.get(board.creatorId) ?? '-',
       updatedAt: board.updatedAt,

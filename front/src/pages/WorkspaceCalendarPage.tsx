@@ -27,6 +27,7 @@ import { GONE_MESSAGE, useCalendarDialog } from '../features/workspace/calendar/
 import { useWorkspace } from '../features/workspace/context'
 import { workspaceKeys } from '../features/workspace/hooks'
 import { NoticeConfirmModal } from '../features/workspace/notice/components/NoticeConfirmModal'
+import { useLeftMemberCheck } from '../features/workspace/useLeftMemberCheck'
 import { useTimedToast } from '../hooks/useTimedToast'
 
 const NO_EVENTS: CalendarEventData[] = []
@@ -75,6 +76,7 @@ function CalendarTab() {
 
   const query = useCalendarEvents(teamId, range)
   const events = query.data ?? NO_EVENTS
+  const isLeftMember = useLeftMemberCheck(teamId)
 
   // 팀에서 빠졌으면 레이아웃이 권한 없음 화면으로 바꾼다
   const notMember = query.isError && getApiError(query.error).code === 'NOT_TEAM_MEMBER'
@@ -221,6 +223,7 @@ function CalendarTab() {
             events={dayEvents}
             selectedId={showing.selectedId}
             contestId={summary.contestId}
+            isLeftMember={isLeftMember}
             onSelect={dialog.select}
             onEdit={dialog.openEdit}
             onDelete={(event) => dialog.requestDelete(event, showing.day)}

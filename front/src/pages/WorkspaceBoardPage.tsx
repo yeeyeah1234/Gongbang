@@ -28,6 +28,7 @@ import type {
   WorkspaceSidebarLabels,
 } from '../features/workspace/sidebar/types'
 import { WorkspaceItemSidebar } from '../features/workspace/sidebar/WorkspaceItemSidebar'
+import { useLeftMemberCheck } from '../features/workspace/useLeftMemberCheck'
 import { useIsWide } from '../hooks/useIsWide'
 import { useTimedToast } from '../hooks/useTimedToast'
 
@@ -86,6 +87,7 @@ function BoardTab({ basePath, offlinePreview }: { basePath: string; offlinePrevi
 
   const listQuery = useBoardList(teamId)
   const boards = useBoardSidebarItems(listQuery.data)
+  const isLeftMember = useLeftMemberCheck(teamId)
   const refreshBoards = useRefreshBoards(teamId)
   const createMutation = useCreateBoard()
   const renameMutation = useRenameBoard()
@@ -372,6 +374,7 @@ function BoardTab({ basePath, offlinePreview }: { basePath: string; offlinePrevi
                 creating={createMutation.isPending}
                 renaming={renameMutation.isPending}
                 labels={BOARD_LABELS}
+                isLeftMember={isLeftMember}
                 onRetry={() => listQuery.refetch()}
                 onCreate={handleCreate}
                 onStartRename={(id) => setRenamingId(id)}

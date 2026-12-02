@@ -1,5 +1,6 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { apiClient } from '../../api/client'
+import type { TeamMemberApiItem } from '../../features/chat/types'
 import { addDays, datePart, toDateTime, ymd } from '../../features/workspace/calendar/dates'
 import type {
   CalendarEventData,
@@ -7,14 +8,15 @@ import type {
 } from '../../features/workspace/calendar/types'
 import { strip, textLength } from '../../features/workspace/notice/validation'
 
-// 개발 전용: /dev/calendar-preview가 떠 있는 동안만 팀 요약·일정 API를 메모리 데이터로 답한다.
+// 개발 전용: /dev/calendar-preview가 떠 있는 동안만 팀 요약·팀원·일정 API를 메모리 데이터로 답한다.
 export type PreviewView = 'leader' | 'member' | 'empty' | 'error'
 
 export const PREVIEW_TEAM_ID = 0
 const LEADER_ID = 1
 const MEMBER_ID = 2
 const OTHER_ID = 3
-const NICKNAMES: Record<number, string> = { 1: '김하늘', 2: '이바다', 3: '박산들' }
+const LEFT_ID = 4 // 팀을 나간 회원 (팀원 목록에 없음)
+const NICKNAMES: Record<number, string> = { 1: '김하늘', 2: '이바다', 3: '박산들', 4: '정하현' }
 const STALE_PERMISSION_ID = 90 // 수정 버튼은 보이지만 쓰면 403 NOT_EVENT_AUTHOR
 const GONE_ON_WRITE_ID = 91 // 쓰면 404 (그사이 다른 사람이 지운 일정)
 const COLORS = ['BLUE', 'GREEN', 'YELLOW', 'PURPLE', 'GRAY']
@@ -134,6 +136,8 @@ function createEvents(): StoredEvent[] {
     ),
     // 자정을 넘는 시간 일정
     timed(11, '야간 작업', day(25), '23:00', '01:00', 'GRAY', OTHER_ID),
+    // WS-06 ③: 작성자가 팀을 나간 일정 (14일 탈퇴한 사용자 일정과 나란히 확인)
+    timed(15, '초기 아이디어 정리', day(14), '10:00', '11:00', 'YELLOW', LEFT_ID),
     // 작성자가 탈퇴한 일정
     timed(12, '자료 조사', day(14), '14:00', '15:00', 'BLUE', null),
     // 아주 긴 제목
@@ -183,6 +187,14 @@ function createHandler(view: PreviewView) {
   let nextId = 101
   const isLeader = view !== 'member'
   const me = view === 'member' ? MEMBER_ID : LEADER_ID
+  const members: TeamMemberApiItem[] = [LEADER_ID, MEMBER_ID, OTHER_ID].map((memberId) => ({
+    memberId,
+    nickname: NICKNAMES[memberId],
+    profileImageUrl: null,
+    role: memberId === LEADER_ID ? 'LEADER' : 'MEMBER',
+    colorIndex: memberId as TeamMemberApiItem['colorIndex'],
+    desiredRoles: [],
+  }))
 
   const canEdit = (event: StoredEvent) =>
     event.autoType === null &&
@@ -251,6 +263,10 @@ function createHandler(view: PreviewView) {
     if (view === 'error') return { status: 500, code: 'INTERNAL_SERVER_ERROR' }
     if (method !== 'get') return write(method, url, data ? JSON.parse(data) : {})
 
+    if (url === `/api/teams/${PREVIEW_TEAM_ID}/members`) {
+      return { status: 200, data: members }
+    }
+
     if (url.startsWith('/api/teams/')) {
       // 서버와 같게: from~to 둘 다 포함, 최대 62일, 기간이 겹치는 일정
       const { from = '', to = '' } = params ?? {}
@@ -295,7 +311,7 @@ export function installPreviewApi(view: PreviewView) {
   }
 
   const id = apiClient.interceptors.request.use((config) => {
-    const isPreviewApi = /^\/api\/(teams\/0($|\/events)|events\/)/.test(config.url ?? '')
+    const isPreviewApi = /^\/api\/(teams\/0($|\/events|\/members)|events\/)/.test(config.url ?? '')
     return isPreviewApi ? Object.assign(config, { adapter }) : config
   })
   return () => apiClient.interceptors.request.eject(id)

@@ -1,14 +1,17 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { apiClient } from '../../api/client'
+import type { TeamMemberApiItem } from '../../features/chat/types'
 import type { NoticeCreateRequest, NoticeDetailData } from '../../features/workspace/notice/types'
 
-// 개발 전용: /dev/notice-preview가 떠 있는 동안만 공지·팀 요약 API를 메모리 데이터로 답한다.
+// 개발 전용: /dev/notice-preview가 떠 있는 동안만 공지·팀원·팀 요약 API를 메모리 데이터로 답한다.
 export type PreviewView =
   'leader' | 'member' | 'empty' | 'single' | 'conflict' | 'forbidden' | 'error'
 
 export const PREVIEW_TEAM_ID = 0
 const LEADER_ID = 1
 const MEMBER_ID = 2
+const OTHER_ID = 3
+const NICKNAMES: Record<number, string> = { 1: '김하늘', 2: '이바다', 3: '박산들' }
 const PINNED_ID = 8
 const DELETED_ID = 22 // 목록에는 있지만 열면 404
 const GONE_ON_WRITE_ID = 21 // 열리지만 수정·삭제·고정하면 404
@@ -87,6 +90,15 @@ function createHandler(view: PreviewView) {
   let isLeader = view !== 'member'
   let conflictLeft = view === 'conflict'
   const me = view === 'member' ? MEMBER_ID : LEADER_ID
+  // memberId 4(최노을)는 팀장 위임 후 나간 팀원으로 팀원 목록에서 제외한다 (WS-06 ③)
+  const members: TeamMemberApiItem[] = [LEADER_ID, MEMBER_ID, OTHER_ID].map((memberId) => ({
+    memberId,
+    nickname: NICKNAMES[memberId],
+    profileImageUrl: null,
+    role: memberId === LEADER_ID ? 'LEADER' : 'MEMBER',
+    colorIndex: memberId as TeamMemberApiItem['colorIndex'],
+    desiredRoles: [],
+  }))
   const read = new Set<number>()
   const isUnread = (notice: NoticeDetailData) =>
     notice.author.memberId !== me && !read.has(notice.noticeId)
@@ -150,6 +162,10 @@ function createHandler(view: PreviewView) {
     if (view === 'error') return { status: 500, code: 'INTERNAL_SERVER_ERROR' }
     if (method !== 'get') return write(method, url, data ? JSON.parse(data) : {})
 
+    if (url === `/api/teams/${PREVIEW_TEAM_ID}/members`) {
+      return { status: 200, data: members }
+    }
+
     if (url.endsWith('/unread-count'))
       return { status: 200, data: { count: notices.filter(isUnread).length } }
     if (url.endsWith('/pinned'))
@@ -205,7 +221,9 @@ export function installPreviewApi(view: PreviewView) {
   }
 
   const id = apiClient.interceptors.request.use((config) => {
-    const isPreviewApi = /^\/api\/(teams\/0($|\/notices)|notices\/)/.test(config.url ?? '')
+    const isPreviewApi = /^\/api\/(teams\/0($|\/notices|\/members)|notices\/)/.test(
+      config.url ?? '',
+    )
     return isPreviewApi ? Object.assign(config, { adapter }) : config
   })
   return () => apiClient.interceptors.request.eject(id)

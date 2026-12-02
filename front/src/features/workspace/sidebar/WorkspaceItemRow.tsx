@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { MoreVerticalIcon } from '../components/WorkspaceIcons'
 import { strip } from '../notice/validation'
+import { formatMemberName, type LeftMemberChecker } from '../useLeftMemberCheck'
 import { formatRelativeTime } from './relativeTime'
 import type { WorkspaceSidebarItem, WorkspaceSidebarLabels } from './types'
 
@@ -114,6 +115,7 @@ interface WorkspaceItemRowProps {
   now: Date
   labels: WorkspaceSidebarLabels
   maxTitleLength?: number
+  isLeftMember?: LeftMemberChecker
   duplicateDisabled?: boolean
   duplicateDisabledReason?: string
   onToggleMenu: (id: number) => void
@@ -136,6 +138,7 @@ export function WorkspaceItemRow({
   now,
   labels,
   maxTitleLength = DEFAULT_TITLE_MAX,
+  isLeftMember,
   duplicateDisabled = false,
   duplicateDisabledReason,
   onToggleMenu,
@@ -266,7 +269,12 @@ export function WorkspaceItemRow({
             {item.title}
           </span>
           <span className="truncate text-caption text-text-sub">
-            수정: {item.updatedByNickname} · {formatRelativeTime(item.updatedAt, now)}
+            수정:{' '}
+            {formatMemberName(
+              item.updatedByNickname,
+              isLeftMember?.(item.updatedByMemberId, item.updatedByNickname) ?? false,
+            )}{' '}
+            · {formatRelativeTime(item.updatedAt, now)}
           </span>
         </Link>
 

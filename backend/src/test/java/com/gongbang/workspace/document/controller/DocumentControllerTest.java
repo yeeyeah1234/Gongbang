@@ -73,6 +73,7 @@ class DocumentControllerTest {
                                 new DocumentListItemResponse(
                                         100L,
                                         "회의록",
+                                        9L,
                                         "상현",
                                         LocalDateTime.of(2026, 11, 23, 10, 0),
                                         MEMBER_ID,
@@ -82,6 +83,7 @@ class DocumentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(100))
                 .andExpect(jsonPath("$.data[0].title").value("회의록"))
+                .andExpect(jsonPath("$.data[0].updatedBy").value(9))
                 .andExpect(jsonPath("$.data[0].updatedByNickname").value("상현"))
                 .andExpect(jsonPath("$.data[0].createdBy").value(7))
                 .andExpect(jsonPath("$.data[0].canDelete").value(true));

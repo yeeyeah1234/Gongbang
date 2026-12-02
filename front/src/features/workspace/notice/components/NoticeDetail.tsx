@@ -1,11 +1,13 @@
 import { Badge } from '../../../../components/ui/Badge'
 import { Button } from '../../../../components/ui/Button'
+import { formatMemberName, type LeftMemberChecker } from '../../useLeftMemberCheck'
 import { formatNoticeDateTime } from '../format'
 import { linkify } from '../linkify'
 import type { NoticeDetailData } from '../types'
 
 interface NoticeDetailProps {
   notice: NoticeDetailData
+  isLeftMember?: LeftMemberChecker
   // 팀장일 때만 넘긴다
   actions?: {
     busy: boolean
@@ -17,7 +19,11 @@ interface NoticeDetailProps {
 }
 
 // NTC-01 ⑥ 상세. 본문은 HTML로 넣지 않고 글자와 링크 조각으로 그린다
-export function NoticeDetail({ notice, actions }: NoticeDetailProps) {
+export function NoticeDetail({ notice, isLeftMember, actions }: NoticeDetailProps) {
+  const authorName = formatMemberName(
+    notice.author.nickname,
+    isLeftMember?.(notice.author.memberId, notice.author.nickname) ?? false,
+  )
   return (
     <article className="p-6 lg:p-10">
       <header className="flex flex-col-reverse gap-4 border-b border-divider pb-6 xl:flex-row xl:justify-between">
@@ -27,7 +33,7 @@ export function NoticeDetail({ notice, actions }: NoticeDetailProps) {
             {notice.title}
           </h2>
           <p className="text-small text-text-sub">
-            {notice.author.nickname} · {formatNoticeDateTime(notice.createdAt)}
+            {authorName} · {formatNoticeDateTime(notice.createdAt)}
             {/* TODO(확인 필요): 상세의 「(수정됨)」은 명세에 없어 목록과 같게 보인다 */}
             {notice.isEdited && ' (수정됨)'}
           </p>

@@ -2,6 +2,7 @@
 export interface WorkspaceSidebarItem {
   id: number
   title: string
+  updatedByMemberId: number | null
   updatedByNickname: string
   updatedAt: string
   canDelete: boolean

@@ -16,7 +16,7 @@ const LEADER_ID = 1
 const MEMBER_ID = 2
 const OTHER_ID = 3
 const LEFT_ID = 4 // 팀을 나간 회원 (팀원 목록에 없음)
-const NICKNAMES: Record<number, string> = { 1: '김하늘', 2: '이바다', 3: '박산들' }
+const NICKNAMES: Record<number, string> = { 1: '김하늘', 2: '이바다', 3: '박산들', 4: '정하현' }
 const STALE_PERMISSION_ID = 90 // 삭제 버튼이 보이지만 삭제 시 403 NOT_WHITEBOARD_AUTHOR
 const GONE_ON_WRITE_ID = 91 // 이름 바꾸기·삭제 시 404 RESOURCE_NOT_FOUND
 const MAX_BOARDS = 30
@@ -74,6 +74,14 @@ function createInitialBoards(view: PreviewView): WhiteboardListItem[] {
       creatorId: LEADER_ID,
       lastEditor: editor(LEADER_ID),
       updatedAt: kstAgo(26 * HOUR),
+    },
+    {
+      // WS-06 ③: 팀을 나간 회원이 수정한 보드 → 「정하현 (나간 팀원)」
+      whiteboardId: 5,
+      title: '나간 팀원이 수정한 보드',
+      creatorId: LEFT_ID,
+      lastEditor: editor(LEFT_ID),
+      updatedAt: kstAgo(5 * DAY),
     },
     {
       // 만든 사람이 팀을 나갔고 아무도 그리지 않은 보드 → 「-」
