@@ -14,22 +14,27 @@ const EXCLUDED_PATH_PREFIXES = [
   '/restore',
   '/oauth/callback',
   '/mypage/nickname',
-  '/admin',
 ]
 
 function GlobalChatLayer({
   myMemberId,
   currentWorkspaceTeamId,
   hideLauncher,
+  showChat,
 }: {
   myMemberId: number
   currentWorkspaceTeamId: number | null
   hideLauncher: boolean
+  showChat: boolean
 }) {
   const realtime = useGlobalChatRealtime({
     myMemberId,
     enabled: true,
+    chatUiEnabled: showChat,
   })
+
+  // 관리자 화면에서도 개인 이벤트 구독은 유지하고 채팅 UI만 숨긴다.
+  if (!showChat) return null
 
   return (
     <>
@@ -46,7 +51,7 @@ function GlobalChatLayer({
 }
 
 /**
- * 일반 화면(SiteLayout)과 워크스페이스 화면을 모두 감싸는 전역 채팅 레이어.
+ * 일반·워크스페이스·관리자 화면의 개인 이벤트 연결을 유지하는 전역 레이어.
  * 페이지 이동·탭 전환 시에도 STOMP 연결, 카톡형 팝업 알림, 우하단 미니 메신저가 끊기지 않고 유지된다.
  */
 export function GlobalChatShell() {
@@ -76,6 +81,7 @@ export function GlobalChatShell() {
           myMemberId={activeMemberId}
           currentWorkspaceTeamId={currentWorkspaceTeamId}
           hideLauncher={isFullChatPage}
+          showChat={!pathname.startsWith('/admin')}
         />
       )}
     </>
