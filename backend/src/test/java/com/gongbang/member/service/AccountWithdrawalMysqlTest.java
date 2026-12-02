@@ -150,6 +150,63 @@ class AccountWithdrawalMysqlTest {
                 .isEqualTo(1);
     }
 
+    @Test
+    void withdrawalCancelsReceivedPendingInvitationAndKeepsRespondedInvitations() {
+        long member = createMember(), leader = createMember(), anotherInvitee = createMember();
+        long recruitingPost = createPost(leader, 4, 1, "RECRUITING");
+        long declinedPost = createPost(leader, 4, 1, "RECRUITING");
+        jdbcTemplate.update(
+                "INSERT INTO team_invitation(post_id, inviter_id, invitee_id, status)"
+                        + " VALUES (?, ?, ?, 'PENDING')",
+                recruitingPost,
+                leader,
+                member);
+        jdbcTemplate.update(
+                "INSERT INTO team_invitation(post_id, inviter_id, invitee_id, status)"
+                        + " VALUES (?, ?, ?, 'PENDING')",
+                recruitingPost,
+                leader,
+                anotherInvitee);
+        jdbcTemplate.update(
+                "INSERT INTO team_invitation(post_id, inviter_id, invitee_id, status, responded_at)"
+                        + " VALUES (?, ?, ?, 'DECLINED', NOW())",
+                declinedPost,
+                leader,
+                member);
+
+        withdraw(member);
+
+        assertThat(status(member)).isEqualTo("WITHDRAWN");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT status FROM team_invitation WHERE post_id=? AND invitee_id=?",
+                                String.class,
+                                recruitingPost,
+                                member))
+                .isEqualTo("CANCELED");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT responded_at FROM team_invitation WHERE post_id=? AND invitee_id=?",
+                                Object.class,
+                                recruitingPost,
+                                member))
+                .isNotNull();
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT status FROM team_invitation WHERE post_id=? AND invitee_id=?",
+                                String.class,
+                                declinedPost,
+                                member))
+                .isEqualTo("DECLINED");
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT status FROM team_invitation WHERE post_id=? AND invitee_id=?",
+                                String.class,
+                                recruitingPost,
+                                anotherInvitee))
+                .isEqualTo("PENDING");
+    }
+
     private long createPost(long authorId, int targetCount, int currentCount, String status) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(
@@ -364,7 +421,7 @@ class AccountWithdrawalMysqlTest {
             commit.countDown();
             withdrawal.get(15, TimeUnit.SECONDS);
             assertThat(join.get(15, TimeUnit.SECONDS).getErrorCode())
-                    .isEqualTo(ErrorCode.INVALID_INPUT);
+                    .isEqualTo(ErrorCode.INVITATION_CLOSED);
             assertThat(
                             jdbcTemplate.queryForObject(
                                     "SELECT COUNT(*) FROM team_member WHERE member_id=?",
@@ -377,7 +434,7 @@ class AccountWithdrawalMysqlTest {
                                     "SELECT status FROM team_invitation WHERE id=?",
                                     String.class,
                                     invitation))
-                    .isEqualTo("PENDING");
+                    .isEqualTo("CANCELED");
         } finally {
             commit.countDown();
             pool.shutdownNow();
