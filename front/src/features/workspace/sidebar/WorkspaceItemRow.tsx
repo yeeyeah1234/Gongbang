@@ -1,11 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
-import { MoreVerticalIcon } from '../components/WorkspaceIcons'
+import { ChevronRightIcon, MoreVerticalIcon } from '../components/WorkspaceIcons'
 import { strip } from '../notice/validation'
 import { formatMemberName, type LeftMemberChecker } from '../useLeftMemberCheck'
 import { formatRelativeTime } from './relativeTime'
-import type { WorkspaceSidebarItem, WorkspaceSidebarLabels } from './types'
+import type {
+  WorkspaceSidebarExportOption,
+  WorkspaceSidebarItem,
+  WorkspaceSidebarLabels,
+} from './types'
 
 const DEFAULT_TITLE_MAX = 50
 
@@ -118,16 +129,20 @@ interface WorkspaceItemRowProps {
   isLeftMember?: LeftMemberChecker
   duplicateDisabled?: boolean
   duplicateDisabledReason?: string
+  exportOptions?: readonly WorkspaceSidebarExportOption[]
+  exportDisabled?: boolean
+  exportDisabledReason?: string
   onToggleMenu: (id: number) => void
   onCloseMenu: () => void
   onStartRename: (id: number) => void
   onSubmitRename: (id: number, title: string) => void
   onCancelRename: () => void
   onDuplicate?: (item: WorkspaceSidebarItem) => void
+  onExport?: (item: WorkspaceSidebarItem, format: string) => void
   onRequestDelete: (item: WorkspaceSidebarItem) => void
 }
 
-// DOC-01·DOC-03·DOC-15·WB-01 공통 사이드바 한 줄: 선택 강조, 호버/선택 ⋮ 메뉴, 인라인 이름 바꾸기
+// DOC-01·DOC-03·DOC-13·DOC-15·WB-01 공통 사이드바 한 줄: 선택 강조, 호버/선택 ⋮ 메뉴, 인라인 이름 바꾸기
 export function WorkspaceItemRow({
   item,
   to,
@@ -141,46 +156,101 @@ export function WorkspaceItemRow({
   isLeftMember,
   duplicateDisabled = false,
   duplicateDisabledReason,
+  exportOptions,
+  exportDisabled = false,
+  exportDisabledReason,
   onToggleMenu,
   onCloseMenu,
   onStartRename,
   onSubmitRename,
   onCancelRename,
   onDuplicate,
+  onExport,
   onRequestDelete,
 }: WorkspaceItemRowProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const exportTriggerRef = useRef<HTMLButtonElement>(null)
+  const exportMenuRef = useRef<HTMLDivElement>(null)
+  const closeSubmenuTimerRef = useRef<number | null>(null)
   const [openUp, setOpenUp] = useState(false)
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
+
+  const hasExportMenu = onExport !== undefined && (exportOptions?.length ?? 0) > 0
+  const isExportSubmenuOpen = menuOpen && hasExportMenu && !exportDisabled && exportMenuOpen
+
+  const clearSubmenuTimer = useCallback(() => {
+    if (closeSubmenuTimerRef.current !== null) {
+      window.clearTimeout(closeSubmenuTimerRef.current)
+      closeSubmenuTimerRef.current = null
+    }
+  }, [])
+
+  const closeAllMenus = useCallback(() => {
+    clearSubmenuTimer()
+    setExportMenuOpen(false)
+    onCloseMenu()
+  }, [clearSubmenuTimer, onCloseMenu])
+
+  const openExportSubmenu = useCallback(() => {
+    if (exportDisabled) return
+    clearSubmenuTimer()
+    setExportMenuOpen(true)
+  }, [clearSubmenuTimer, exportDisabled])
+
+  const closeExportSubmenuImmediately = useCallback(() => {
+    clearSubmenuTimer()
+    setExportMenuOpen(false)
+  }, [clearSubmenuTimer])
+
+  const scheduleCloseExportSubmenu = useCallback(() => {
+    clearSubmenuTimer()
+    closeSubmenuTimerRef.current = window.setTimeout(() => {
+      closeSubmenuTimerRef.current = null
+      setExportMenuOpen(false)
+    }, 120)
+  }, [clearSubmenuTimer])
+
+  useEffect(() => {
+    return () => {
+      clearSubmenuTimer()
+    }
+  }, [clearSubmenuTimer])
 
   useEffect(() => {
     if (!menuOpen) return
     const handlePointerDown = (event: MouseEvent) => {
       const target = event.target as Node
-      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return
-      onCloseMenu()
+      if (
+        menuRef.current?.contains(target) ||
+        exportMenuRef.current?.contains(target) ||
+        triggerRef.current?.contains(target)
+      ) {
+        return
+      }
+      closeAllMenus()
     }
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        onCloseMenu()
+        closeAllMenus()
         triggerRef.current?.focus()
       }
     }
     const handleScroll = () => {
-      onCloseMenu()
+      closeAllMenus()
     }
     document.addEventListener('mousedown', handlePointerDown)
     window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('resize', onCloseMenu)
+    window.addEventListener('resize', closeAllMenus)
     window.addEventListener('scroll', handleScroll, true)
     return () => {
       document.removeEventListener('mousedown', handlePointerDown)
       window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('resize', onCloseMenu)
+      window.removeEventListener('resize', closeAllMenus)
       window.removeEventListener('scroll', handleScroll, true)
     }
-  }, [menuOpen, onCloseMenu])
+  }, [menuOpen, closeAllMenus])
 
   useLayoutEffect(() => {
     if (!menuOpen) return
@@ -197,6 +267,25 @@ export function WorkspaceItemRow({
     menu.style.left = `${left}px`
     menu.style.top = `${top}px`
   }, [menuOpen, openUp])
+
+  useLayoutEffect(() => {
+    if (!isExportSubmenuOpen) return
+    const trigger = exportTriggerRef.current
+    const submenu = exportMenuRef.current
+    if (!trigger || !submenu) return
+
+    const rect = trigger.getBoundingClientRect()
+    const submenuWidth = submenu.offsetWidth || 156
+    const submenuHeight = submenu.offsetHeight || 132
+    const fitsRight = rect.right + 4 + submenuWidth <= window.innerWidth - 8
+    const left = fitsRight ? rect.right + 4 : Math.max(8, rect.left - submenuWidth - 4)
+    const rawTop = rect.top - 6
+    const top = Math.max(8, Math.min(rawTop, window.innerHeight - submenuHeight - 8))
+
+    // 동적 좌표라 AGENTS 2-1 인라인 style 예외
+    submenu.style.left = `${left}px`
+    submenu.style.top = `${top}px`
+  }, [isExportSubmenuOpen])
 
   if (editing) {
     return (
@@ -216,6 +305,7 @@ export function WorkspaceItemRow({
   }
 
   const handleToggleMenu = () => {
+    closeExportSubmenuImmediately()
     if (!menuOpen) {
       const trigger = triggerRef.current
       if (trigger) {
@@ -226,7 +316,8 @@ export function WorkspaceItemRow({
         const visibleBottom = scrollRect
           ? Math.min(scrollRect.bottom, window.innerHeight)
           : window.innerHeight
-        const menuItemCount = 1 + (onDuplicate ? 1 : 0) + (item.canDelete ? 1 : 0)
+        const menuItemCount =
+          1 + (onDuplicate ? 1 : 0) + (hasExportMenu ? 1 : 0) + (item.canDelete ? 1 : 0)
         const estimatedHeight = menuItemCount * 40 + 16
         const needed = estimatedHeight + 8
         const spaceBelow = visibleBottom - rect.bottom
@@ -298,55 +389,108 @@ export function WorkspaceItemRow({
 
       {menuOpen &&
         createPortal(
-          <div
-            ref={menuRef}
-            role="menu"
-            className={[
-              'fixed top-0 left-0 z-40 w-36 rounded-popover border border-line bg-surface py-1.5 shadow-pop',
-              openUp ? '-translate-y-full' : '',
-            ].join(' ')}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onCloseMenu()
-                onStartRename(item.id)
-              }}
-              className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-text transition-colors hover:bg-bg"
+          <>
+            <div
+              ref={menuRef}
+              role="menu"
+              className={[
+                'fixed top-0 left-0 z-40 w-36 rounded-popover border border-line bg-surface py-1.5 shadow-pop',
+                openUp ? '-translate-y-full' : '',
+              ].join(' ')}
             >
-              {labels.renameAction}
-            </button>
-            {onDuplicate && (
               <button
                 type="button"
                 role="menuitem"
-                disabled={duplicateDisabled}
-                title={duplicateDisabled ? duplicateDisabledReason : undefined}
+                onMouseEnter={closeExportSubmenuImmediately}
                 onClick={() => {
-                  if (duplicateDisabled) return
-                  onCloseMenu()
-                  onDuplicate(item)
+                  closeAllMenus()
+                  onStartRename(item.id)
                 }}
-                className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-text transition-colors hover:bg-bg disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent"
+                className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-text transition-colors hover:bg-bg"
               >
-                {labels.duplicateAction ?? '복제'}
+                {labels.renameAction}
               </button>
-            )}
-            {item.canDelete && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onCloseMenu()
-                  onRequestDelete(item)
-                }}
-                className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-danger transition-colors hover:bg-danger-soft"
+              {onDuplicate && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={duplicateDisabled}
+                  title={duplicateDisabled ? duplicateDisabledReason : undefined}
+                  onMouseEnter={closeExportSubmenuImmediately}
+                  onClick={() => {
+                    if (duplicateDisabled) return
+                    closeAllMenus()
+                    onDuplicate(item)
+                  }}
+                  className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-text transition-colors hover:bg-bg disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent"
+                >
+                  {labels.duplicateAction ?? '복제'}
+                </button>
+              )}
+              {hasExportMenu && (
+                <button
+                  ref={exportTriggerRef}
+                  type="button"
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={isExportSubmenuOpen}
+                  disabled={exportDisabled}
+                  title={exportDisabled ? exportDisabledReason : undefined}
+                  onMouseEnter={openExportSubmenu}
+                  onMouseLeave={scheduleCloseExportSubmenu}
+                  onClick={() => {
+                    if (exportDisabled) return
+                    clearSubmenuTimer()
+                    setExportMenuOpen((prev) => !prev)
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2 text-left text-small text-text transition-colors hover:bg-bg disabled:cursor-not-allowed disabled:text-text-disabled disabled:hover:bg-transparent"
+                >
+                  <span>{labels.exportAction ?? '내보내기'}</span>
+                  <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
+                </button>
+              )}
+              {item.canDelete && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onMouseEnter={closeExportSubmenuImmediately}
+                  onClick={() => {
+                    closeAllMenus()
+                    onRequestDelete(item)
+                  }}
+                  className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-danger transition-colors hover:bg-danger-soft"
+                >
+                  {labels.deleteAction}
+                </button>
+              )}
+            </div>
+
+            {isExportSubmenuOpen && exportOptions && onExport && (
+              <div
+                ref={exportMenuRef}
+                role="menu"
+                aria-label="내보내기 형식 선택"
+                onMouseEnter={openExportSubmenu}
+                onMouseLeave={scheduleCloseExportSubmenu}
+                className="fixed top-0 left-0 z-40 w-40 rounded-popover border border-line bg-surface py-1.5 shadow-pop"
               >
-                {labels.deleteAction}
-              </button>
+                {exportOptions.map((option) => (
+                  <button
+                    key={option.format}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closeAllMenus()
+                      onExport(item, option.format)
+                    }}
+                    className="flex w-full cursor-pointer items-center px-3.5 py-2 text-left text-small text-text transition-colors hover:bg-bg"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
             )}
-          </div>,
+          </>,
           document.body,
         )}
     </li>

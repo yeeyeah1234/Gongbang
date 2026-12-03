@@ -4,7 +4,11 @@ import { Button } from '../../../components/ui/Button'
 import { NoticeError, NoticeSkeleton } from '../notice/components/NoticeStates'
 import type { LeftMemberChecker } from '../useLeftMemberCheck'
 import { useMinuteTick } from './relativeTime'
-import type { WorkspaceSidebarItem, WorkspaceSidebarLabels } from './types'
+import type {
+  WorkspaceSidebarExportOption,
+  WorkspaceSidebarItem,
+  WorkspaceSidebarLabels,
+} from './types'
 import { WorkspaceItemRow } from './WorkspaceItemRow'
 
 interface WorkspaceItemSidebarProps {
@@ -26,6 +30,9 @@ interface WorkspaceItemSidebarProps {
   onCancelRename: () => void
   onDuplicate?: (item: WorkspaceSidebarItem) => void
   getDuplicateDisabledReason?: (item: WorkspaceSidebarItem) => string | undefined
+  exportOptions?: readonly WorkspaceSidebarExportOption[]
+  onExport?: (item: WorkspaceSidebarItem, format: string) => void
+  getExportDisabledReason?: (item: WorkspaceSidebarItem) => string | undefined
   onRequestDelete: (item: WorkspaceSidebarItem) => void
 }
 
@@ -49,6 +56,9 @@ export function WorkspaceItemSidebar({
   onCancelRename,
   onDuplicate,
   getDuplicateDisabledReason,
+  exportOptions,
+  onExport,
+  getExportDisabledReason,
   onRequestDelete,
 }: WorkspaceItemSidebarProps) {
   const [openMenuId, setOpenMenuId] = useState<number | null>(null)
@@ -84,6 +94,7 @@ export function WorkspaceItemSidebar({
           <ul className="flex flex-col lg:gap-1">
             {items.map((item) => {
               const duplicateDisabledReason = getDuplicateDisabledReason?.(item)
+              const exportDisabledReason = getExportDisabledReason?.(item)
               return (
                 <WorkspaceItemRow
                   key={item.id}
@@ -99,12 +110,16 @@ export function WorkspaceItemSidebar({
                   isLeftMember={isLeftMember}
                   duplicateDisabled={duplicating || duplicateDisabledReason !== undefined}
                   duplicateDisabledReason={duplicateDisabledReason}
+                  exportOptions={exportOptions}
+                  exportDisabled={exportDisabledReason !== undefined}
+                  exportDisabledReason={exportDisabledReason}
                   onToggleMenu={toggleMenu}
                   onCloseMenu={closeMenu}
                   onStartRename={onStartRename}
                   onSubmitRename={onSubmitRename}
                   onCancelRename={onCancelRename}
                   onDuplicate={onDuplicate}
+                  onExport={onExport}
                   onRequestDelete={onRequestDelete}
                 />
               )

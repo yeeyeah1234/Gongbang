@@ -8,6 +8,11 @@ export interface WorkspaceSidebarItem {
   canDelete: boolean
 }
 
+export interface WorkspaceSidebarExportOption {
+  format: string
+  label: string
+}
+
 export interface WorkspaceSidebarLabels {
   heading: string
   navAriaLabel: string
@@ -17,5 +22,6 @@ export interface WorkspaceSidebarLabels {
   menuButtonLabel: string
   renameAction: string
   duplicateAction?: string
+  exportAction?: string
   deleteAction: string
 }

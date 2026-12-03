@@ -103,3 +103,43 @@ export function DocumentIcon({ className = 'h-12 w-12', ...props }: IconProps) {
     </svg>
   )
 }
+
+// DOC-13 좁은 화면 본문 헤더 내보내기 아이콘 (같은 24px 선 아이콘 형식)
+export function DownloadIcon({ className = 'h-4 w-4', ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" x2="12" y1="15" y2="3" />
+    </svg>
+  )
+}
+
+// DOC-13 사이드바 「내보내기 ▸」 하위 메뉴 표시 화살표 (같은 24px 선 아이콘 형식)
+export function ChevronRightIcon({ className = 'h-3.5 w-3.5', ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  )
+}

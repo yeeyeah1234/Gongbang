@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type { Editor } from '@tiptap/react'
 import axios from 'axios'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
@@ -9,6 +10,13 @@ import { WorkspaceDetailHeader } from '../features/workspace/components/Workspac
 import { useWorkspace } from '../features/workspace/context'
 import { DocumentEditorPane } from '../features/workspace/document/components/DocumentEditorPane'
 import { DocumentEmptyState } from '../features/workspace/document/components/DocumentEmptyState'
+import { DocumentExportMenuButton } from '../features/workspace/document/components/DocumentExportMenuButton'
+import {
+  DOCUMENT_EXPORT_OPTIONS,
+  exportDocument,
+  PDF_POPUP_BLOCKED_MESSAGE,
+  type DocumentExportFormat,
+} from '../features/workspace/document/documentExport'
 import {
   documentKeys,
   useCopyDocument,
@@ -38,6 +46,7 @@ const DOCUMENT_LIMIT_MESSAGE = '문서는 50개까지 만들 수 있어요'
 const CREATE_FAILED_MESSAGE = '문서를 만들지 못했어요. 잠시 후 다시 시도해 주세요'
 const COPY_FAILED_MESSAGE = '문서를 복제하지 못했어요. 잠시 후 다시 시도해 주세요'
 const COPY_BLOCKED_UNSAVED_TITLE = '저장된 뒤에 복제할 수 있어요'
+const EXPORT_DISABLED_TITLE = '문서를 연 뒤 내보낼 수 있어요'
 const GONE_MESSAGE = '이 문서는 삭제되었어요'
 const DELETE_FORBIDDEN_MESSAGE = '작성자나 팀장만 지울 수 있어요'
 const RENAME_FAILED_MESSAGE = '문서 이름을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요'
@@ -51,6 +60,7 @@ const DOCUMENT_LABELS: WorkspaceSidebarLabels = {
   menuButtonLabel: '문서 메뉴',
   renameAction: '이름 바꾸기',
   duplicateAction: '복제',
+  exportAction: '내보내기',
   deleteAction: '삭제',
 }
 
@@ -118,6 +128,10 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
   const [editorSaveState, setEditorSaveState] = useState<{
     documentId: number
     state: DocumentSaveState
+  } | null>(null)
+  const [activeEditorState, setActiveEditorState] = useState<{
+    documentId: number
+    editor: Editor
   } | null>(null)
   const clearPendingHeaderRename = useCallback(() => setPendingHeaderRenameId(null), [])
 
@@ -292,6 +306,38 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
       prev && prev.documentId === documentId && prev.state === state ? prev : { documentId, state },
     )
   }, [])
+
+  const handleEditorReady = useCallback((documentId: number, editor: Editor | null) => {
+    setActiveEditorState((prev) => {
+      if (editor === null) {
+        return prev?.documentId === documentId ? null : prev
+      }
+      if (prev && prev.documentId === documentId && prev.editor === editor) return prev
+      return { documentId, editor }
+    })
+  }, [])
+
+  const activeEditor =
+    activeEditorState !== null &&
+    activeEditorState.documentId === selectedId &&
+    !activeEditorState.editor.isDestroyed
+      ? activeEditorState.editor
+      : null
+
+  const getExportDisabledReason = (item: WorkspaceSidebarItem) =>
+    item.id === selectedId && activeEditor !== null ? undefined : EXPORT_DISABLED_TITLE
+
+  const isDocumentExportFormat = (value: string): value is DocumentExportFormat =>
+    value === 'pdf' || value === 'txt' || value === 'md'
+
+  const handleExport = (target: { id: number; title: string }, format: string) => {
+    if (!isDocumentExportFormat(format)) return
+    if (target.id !== selectedId || !activeEditor) return
+    const result = exportDocument(activeEditor, target.title, format)
+    if (!result.ok && result.reason === 'popup-blocked') {
+      toast.show(PDF_POPUP_BLOCKED_MESSAGE)
+    }
+  }
 
   const getDuplicateDisabledReason = (item: WorkspaceSidebarItem) =>
     item.id === selectedId && isCurrentDocUnsaved ? COPY_BLOCKED_UNSAVED_TITLE : undefined
@@ -476,6 +522,9 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
                 onCancelRename={() => setRenamingId(null)}
                 onDuplicate={handleDuplicate}
                 getDuplicateDisabledReason={getDuplicateDisabledReason}
+                exportOptions={DOCUMENT_EXPORT_OPTIONS}
+                onExport={handleExport}
+                getExportDisabledReason={getExportDisabledReason}
                 onRequestDelete={(item) => setDeleteTarget(item)}
               />
             )}
@@ -493,6 +542,15 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
                     canRename={selectedDoc !== undefined}
                     autoEdit={selectedDoc !== undefined && pendingHeaderRenameId === selectedDoc.id}
                     renaming={renameMutation.isPending}
+                    rightAction={
+                      selectedDoc ? (
+                        <DocumentExportMenuButton
+                          disabled={activeEditor === null}
+                          disabledReason={EXPORT_DISABLED_TITLE}
+                          onExport={(format) => handleExport(selectedDoc, format)}
+                        />
+                      ) : undefined
+                    }
                     onBack={() => navigate(basePath)}
                     onAutoEditConsumed={clearPendingHeaderRename}
                     onSubmitRename={(nextTitle, onDone) => {
@@ -509,6 +567,7 @@ function DocumentTab({ basePath, offlinePreview }: { basePath: string; offlinePr
                     onDocumentGone={handleEditorGone}
                     onForbidden={handleEditorForbidden}
                     onSaveStateChange={(state) => handleSaveStateChange(selectedDoc.id, state)}
+                    onEditorReady={(editor) => handleEditorReady(selectedDoc.id, editor)}
                   />
                 ) : (
                   <NoticeSkeleton />

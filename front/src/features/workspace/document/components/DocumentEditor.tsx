@@ -67,6 +67,7 @@ export interface DocumentEditorProps {
   onDocumentGone: (documentId: number) => void
   onForbidden: () => void
   onSaveStateChange?: (state: DocumentSaveState) => void
+  onEditorReady?: (editor: Editor | null) => void
 }
 
 interface AwarenessUser {
@@ -208,11 +209,13 @@ function DocumentEditorContent({
   onDocumentGone,
   onForbidden,
   onSaveStateChange,
+  onEditorReady,
 }: DocumentEditorContentProps) {
   const { summary, myColorIndex: teamColorIndex } = useWorkspace()
   const loginMember = useLoginMember()
   const editorContainerRef = useRef<HTMLDivElement | null>(null)
   const editorRef = useRef<Editor | null>(null)
+  const onEditorReadyRef = useRef(onEditorReady)
   const composingRef = useRef(false)
   const hasPendingLabelSyncRef = useRef(false)
   const pendingUserRef = useRef<AwarenessUser | null>(null)
@@ -327,6 +330,19 @@ function DocumentEditorContent({
 
   useEffect(() => {
     editorRef.current = editor
+  }, [editor])
+
+  useEffect(() => {
+    onEditorReadyRef.current = onEditorReady
+  }, [onEditorReady])
+
+  // DOC-13: 내보내기에서 열린 편집기 인스턴스를 참조할 수 있게 상위 페이지에 전달한다
+  useEffect(() => {
+    const aliveEditor = isEditorAlive(editor) ? editor : null
+    onEditorReadyRef.current?.(aliveEditor)
+    return () => {
+      onEditorReadyRef.current?.(null)
+    }
   }, [editor])
 
   // WS-04: 이 문서에서 사용자가 처음 직접 편집할 때만 저장 상태 표시를 활성화한다
