@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowLeftIcon } from '../../../components/icons/Icons'
 import { strip } from '../notice/validation'
 import { PencilIcon } from './WorkspaceIcons'
@@ -128,12 +128,13 @@ interface WorkspaceDetailHeaderProps {
   autoEdit: boolean
   renaming: boolean
   maxTitleLength?: number
+  rightAction?: ReactNode
   onBack: () => void
   onAutoEditConsumed: () => void
   onSubmitRename: (title: string, onDone: () => void) => void
 }
 
-// DOC-02·DOC-03·WB-01 1024px 미만 본문 상단바: 뒤로가기 + 제목 + 연필 아이콘 인라인 이름 바꾸기
+// DOC-02·DOC-03·DOC-13·WB-01 1024px 미만 본문 상단바: 뒤로가기 + 제목 + 연필 아이콘 인라인 이름 바꾸기 + 선택 우측 액션
 export function WorkspaceDetailHeader({
   title,
   fallbackTitle,
@@ -143,6 +144,7 @@ export function WorkspaceDetailHeader({
   autoEdit,
   renaming,
   maxTitleLength = DEFAULT_TITLE_MAX,
+  rightAction,
   onBack,
   onAutoEditConsumed,
   onSubmitRename,
@@ -202,22 +204,25 @@ export function WorkspaceDetailHeader({
           onCancel={handleCancel}
         />
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-1 pr-1">
-          <h2 className="min-w-0 truncate text-body font-bold text-text" title={title}>
-            {title ?? fallbackTitle}
-          </h2>
-          {editable && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              aria-label="이름 바꾸기"
-              title="이름 바꾸기"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-sub transition-colors hover:bg-bg hover:text-text"
-            >
-              <PencilIcon className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <>
+          <div className="flex min-w-0 flex-1 items-center gap-1 pr-1">
+            <h2 className="min-w-0 truncate text-body font-bold text-text" title={title}>
+              {title ?? fallbackTitle}
+            </h2>
+            {editable && (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                aria-label="이름 바꾸기"
+                title="이름 바꾸기"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-sub transition-colors hover:bg-bg hover:text-text"
+              >
+                <PencilIcon className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          {rightAction && <div className="shrink-0">{rightAction}</div>}
+        </>
       )}
     </div>
   )
