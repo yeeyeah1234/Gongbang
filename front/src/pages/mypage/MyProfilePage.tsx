@@ -470,7 +470,7 @@ function ProfileEditCard({
         removeProfileImage: removePhoto || undefined,
         school,
         major,
-        grade: grade || undefined,
+        grade: grade || null,
         bio,
         interestCategoryCodes: interests,
         desiredRoles: roles,

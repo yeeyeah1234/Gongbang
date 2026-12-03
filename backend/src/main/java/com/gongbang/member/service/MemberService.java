@@ -362,7 +362,7 @@ public class MemberService {
                 request.bio() != null ? trimToNull(request.bio()) : member.getBio(),
                 request.school() != null ? trimToNull(request.school()) : member.getSchool(),
                 request.major() != null ? trimToNull(request.major()) : member.getMajor(),
-                request.grade() != null ? request.grade() : member.getGrade(),
+                request.gradeSpecified() ? request.grade() : member.getGrade(),
                 request.portfolioUrl() != null
                         ? UrlPolicy.validateOrNull(request.portfolioUrl())
                         : member.getPortfolioUrl());

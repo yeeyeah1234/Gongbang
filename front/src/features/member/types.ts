@@ -24,7 +24,7 @@ export interface UpdateProfileRequest {
   bio?: string
   school?: string
   major?: string
-  grade?: string
+  grade?: string | null
   interestCategoryCodes?: string[]
   desiredRoles?: string[]
   skillTags?: string[]

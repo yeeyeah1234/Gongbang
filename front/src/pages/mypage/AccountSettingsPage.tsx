@@ -81,7 +81,20 @@ export default function AccountSettingsPage() {
       <div className="mt-6">
         {tab === 'password' && <PasswordTab onToast={toast.show} />}
         {tab === 'notification' && (
-          <NotificationSettingsTab onToast={toast.show} offType={params.get('off')} />
+          <NotificationSettingsTab
+            onToast={toast.show}
+            offType={params.get('off')}
+            onOffHandled={() =>
+              setParams(
+                (current) => {
+                  const next = new URLSearchParams(current)
+                  next.delete('off')
+                  return next
+                },
+                { replace: true },
+              )
+            }
+          />
         )}
         {tab === 'withdraw' && <WithdrawTab />}
       </div>
@@ -251,9 +264,11 @@ const SETTING_ROWS: { type: SettingType; title: string; description: string }[] 
 function NotificationSettingsTab({
   onToast,
   offType,
+  onOffHandled,
 }: {
   onToast: (m: string) => void
   offType: string | null
+  onOffHandled: () => void
 }) {
   const isWide = useIsWide()
   const queryClient = useQueryClient()
@@ -274,7 +289,7 @@ function NotificationSettingsTab({
   const [saving, setSaving] = useState(false)
 
   const save = async (nextList: NotificationSetting[], changed: NotificationSetting[]) => {
-    if (savingRef.current || !data || isError) return
+    if (savingRef.current || !data || isError) return false
     savingRef.current = true
     setSaving(true)
     setSettings(nextList)
@@ -284,9 +299,11 @@ function NotificationSettingsTab({
       setSettings(saved)
       queryClient.setQueryData(['notifications', 'settings'], saved)
       onToast('저장했어요')
+      return true
     } catch (e) {
       setSettings(null)
       onToast(getErrorMessage(e))
+      return false
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -297,19 +314,20 @@ function NotificationSettingsTab({
   useEffect(() => {
     if (!offType || !data) return
     const target = data.find((s) => s.type === offType)
-    if (target && target.emailEnabled) {
+    if (target) {
       const changed = { ...target, emailEnabled: false }
-      const timer = window.setTimeout(
-        () =>
-          void save(
+      const timer = window.setTimeout(async () => {
+        const saved =
+          !target.emailEnabled ||
+          (await save(
             data.map((s) => (s.type === offType ? changed : s)),
             [changed],
-          ),
-        0,
-      )
+          ))
+        if (saved) onOffHandled()
+      }, 0)
       return () => window.clearTimeout(timer)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 들어올 때 한 번
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 성공 후 off 파라미터를 제거해 일회성 요청으로 소비한다
   }, [offType, data])
 
   const change = (type: SettingType, field: 'siteEnabled' | 'emailEnabled', value: boolean) => {

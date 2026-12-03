@@ -227,7 +227,7 @@ public class HistoryService {
     }
 
     private static void checkNotFuture(LocalDate date) {
-        if (date.isAfter(LocalDate.now())) {
+        if (date.isAfter(LocalDate.now(java.time.ZoneId.of("Asia/Seoul")))) {
             throw new BusinessException(ErrorCode.FUTURE_DATE);
         }
     }
