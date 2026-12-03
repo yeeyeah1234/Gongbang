@@ -38,7 +38,7 @@ export default function RestorePage() {
   return (
     <AuthCard
       title="계정 복원"
-      description="가입한 이메일로 인증하면 프로필·이력·북마크가 그대로 돌아와요. 탈퇴 때 나간 채팅방·팀은 돌아오지 않아요."
+      description="가입한 이메일로 인증번호를 확인하면 프로필·이력·북마크·글 작성자 이름이 그대로 돌아와요. 탈퇴 때 나간 채팅방·팀, 삭제된 지원, 모집완료·자동 거절·초대 취소는 되돌아오지 않아요."
     >
       <div className="flex flex-col gap-6">
         <Input

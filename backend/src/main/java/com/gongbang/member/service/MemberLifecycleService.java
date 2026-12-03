@@ -26,7 +26,7 @@ public class MemberLifecycleService {
         var statuses = members.findStatusesForShare(sorted);
         if (statuses.size() != sorted.size()
                 || statuses.stream().anyMatch(s -> !"ACTIVE".equals(s)))
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "탈퇴한 회원은 팀에 참여할 수 없어요.");
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "탈퇴한 회원이 포함되어 있어 팀에 참여할 수 없어요.");
     }
 
     public Member activeForWithdrawal(Long id) {

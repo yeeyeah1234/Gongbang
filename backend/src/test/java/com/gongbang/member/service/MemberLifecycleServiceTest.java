@@ -30,7 +30,8 @@ class MemberLifecycleServiceTest {
                         List.of("ACTIVE"))) {
             when(members.findStatusesForShare(List.of(1L, 2L))).thenReturn(statuses);
             assertThatThrownBy(() -> service.lockActiveMembers(List.of(1L, 2L)))
-                    .isInstanceOf(BusinessException.class);
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessage("탈퇴한 회원이 포함되어 있어 팀에 참여할 수 없어요.");
         }
     }
 
