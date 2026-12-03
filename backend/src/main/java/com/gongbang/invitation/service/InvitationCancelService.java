@@ -58,7 +58,8 @@ public class InvitationCancelService {
             return List.of();
         }
         if (lockedPostIds == null || !lockedPostIds.containsAll(currentPendingPostIds)) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "참여 팀 또는 모집 정보가 변경됐어요. 다시 탈퇴를 신청해 주세요.");
         }
         LocalDateTime canceledAt = now != null ? now : LocalDateTime.now(KST);
         List<TeamInvitation> pending =
