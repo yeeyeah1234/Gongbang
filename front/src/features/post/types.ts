@@ -1,7 +1,7 @@
 // API 명세서 PST-001 GET /api/posts
 
-// DB 명세서 recruit_post.status
-export type PostStatus = 'RECRUITING' | 'COMPLETED'
+// DB 명세서 recruit_post.status. CLOSED는 관리자 숨김(ADM-05 ②)이며, 복원해도 상태는 남는다 (ADM-03 ⑦)
+export type PostStatus = 'RECRUITING' | 'COMPLETED' | 'CLOSED'
 
 export interface PostContestInfo {
   contestId: number | null // 외부 공모전이면 null

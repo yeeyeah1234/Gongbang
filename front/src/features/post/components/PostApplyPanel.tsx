@@ -125,7 +125,7 @@ function isPeriodEnded(post: PostDetail) {
 // 상태 문구가 아니라 누를 버튼이 있는지: 작성자, 지원 대기, 지원할 수 있는 회원·비회원
 function hasActionButtons(post: PostDetail) {
   if (post.myStatus === 'AUTHOR' || post.myStatus === 'PENDING') return true
-  return post.myStatus === 'NONE' && post.status !== 'COMPLETED' && !isPeriodEnded(post)
+  return post.myStatus === 'NONE' && post.status === 'RECRUITING' && !isPeriodEnded(post)
 }
 
 // inBar: 휴대폰 아래 고정 줄에서는 버튼을 한 줄에 나란히 둔다
@@ -155,7 +155,8 @@ function PanelAction({ post, onError, inBar = false }: PostApplyPanelProps & { i
     case 'PENDING':
       return <PendingActions post={post} onError={onError} inBar={inBar} /> // ③
     case 'NONE':
-      if (post.status === 'COMPLETED') return <Notice>모집이 완료된 게시글입니다</Notice> // ⑦
+      // ⑦ 모집중이 아니면(모집완료, 복원된 CLOSED) 지원 버튼을 두지 않는다
+      if (post.status !== 'RECRUITING') return <Notice>모집이 완료된 게시글입니다</Notice>
       if (periodEnded) return <Notice>모집 기간이 종료된 게시글입니다</Notice> // ⑩
       return <ApplyButton post={post} onError={onError} size={buttonSize} /> // ①②
   }
