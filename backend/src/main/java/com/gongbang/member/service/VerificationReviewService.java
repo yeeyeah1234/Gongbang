@@ -79,7 +79,15 @@ public class VerificationReviewService {
         var result =
                 requests.findByStatus(
                         status,
-                        PageRequest.of(page, 20, Sort.by("requestedAt", "id").descending()));
+                        PageRequest.of(
+                                page,
+                                20,
+                                Sort.by(
+                                                status == VerifyStatus.PENDING
+                                                        ? "requestedAt"
+                                                        : "reviewedAt",
+                                                "id")
+                                        .descending()));
         return new Result(
                 result.getContent().stream().map(this::item).toList(),
                 result.getTotalElements(),

@@ -44,7 +44,7 @@ export function VerificationWorkspace() {
   const [status, setStatus] = useState<ReviewStatus>('PENDING')
   const [page, setPage] = useState(0)
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [rejecting, setRejecting] = useState(false)
+  const [rejecting, setRejecting] = useState<Verification | null>(null)
   const [reason, setReason] = useState('')
   const [message, setMessage] = useState('')
   const queryClient = useQueryClient()
@@ -75,7 +75,7 @@ export function VerificationWorkspace() {
     mutationFn: ({ id, reason }: { id: number; reason: string }) =>
       reviewVerification(id, 'REJECTED', reason),
     onSuccess: async () => {
-      setRejecting(false)
+      setRejecting(null)
       setReason('')
       setMessage('반려 처리했습니다. 회원에게 결과 알림을 전달합니다.')
       await queryClient.invalidateQueries({ queryKey: ['admin-verifications'] })
@@ -305,7 +305,7 @@ export function VerificationWorkspace() {
                               onClick={() => {
                                 mutation.reset()
                                 setReason('')
-                                setRejecting(true)
+                                setRejecting(selected)
                               }}
                             >
                               반려
@@ -334,15 +334,15 @@ export function VerificationWorkspace() {
           </>
         )}
         <Modal
-          open={rejecting && !!selected}
+          open={rejecting !== null}
           title="인증 요청을 반려할까요?"
           description="회원이 보완할 수 있도록 구체적인 사유를 알려 주세요."
           onClose={() => {
-            if (!mutation.isPending) setRejecting(false)
+            if (!mutation.isPending) setRejecting(null)
           }}
           footer={
             <>
-              <Button disabled={mutation.isPending} onClick={() => setRejecting(false)}>
+              <Button disabled={mutation.isPending} onClick={() => setRejecting(null)}>
                 취소
               </Button>
               <Button
@@ -350,7 +350,7 @@ export function VerificationWorkspace() {
                 loading={mutation.isPending}
                 disabled={!reason.trim()}
                 onClick={() => {
-                  if (selected) mutation.mutate({ id: selected.id, reason: reason.trim() })
+                  if (rejecting) mutation.mutate({ id: rejecting.id, reason: reason.trim() })
                 }}
               >
                 반려 처리
@@ -358,6 +358,9 @@ export function VerificationWorkspace() {
             </>
           }
         >
+          <p className="mb-4 text-small">
+            {rejecting?.title} · 요청 #{rejecting?.id}
+          </p>
           <label htmlFor="reject-reason" className="mb-2 block text-body font-bold">
             반려 사유 (필수)
           </label>

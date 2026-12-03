@@ -53,6 +53,35 @@ class VerificationReviewServiceTest {
     }
 
     @Test
+    void 처리완료목록은_신청일이아닌_심사일순으로조회한다() {
+        for (var status : new VerifyStatus[] {VerifyStatus.VERIFIED, VerifyStatus.REJECTED}) {
+            var pageable =
+                    org.springframework.data.domain.PageRequest.of(
+                            0,
+                            20,
+                            org.springframework.data.domain.Sort.by("reviewedAt", "id")
+                                    .descending());
+            when(requests.findByStatus(status, pageable))
+                    .thenReturn(org.springframework.data.domain.Page.empty(pageable));
+            assertThat(service.list(1L, status, 0).content()).isEmpty();
+            verify(requests).findByStatus(status, pageable);
+        }
+    }
+
+    @Test
+    void 심사대기목록은_신청일순으로조회한다() {
+        var pageable =
+                org.springframework.data.domain.PageRequest.of(
+                        0,
+                        20,
+                        org.springframework.data.domain.Sort.by("requestedAt", "id").descending());
+        when(requests.findByStatus(VerifyStatus.PENDING, pageable))
+                .thenReturn(org.springframework.data.domain.Page.empty(pageable));
+        assertThat(service.list(1L, VerifyStatus.PENDING, 0).content()).isEmpty();
+        verify(requests).findByStatus(VerifyStatus.PENDING, pageable);
+    }
+
+    @Test
     void 일반회원은_목록과심사를_할수없다() {
         when(members.getActiveMember(1L).getRole()).thenReturn(MemberRole.USER);
         assertThatThrownBy(() -> service.list(1L, VerifyStatus.PENDING, 0))
