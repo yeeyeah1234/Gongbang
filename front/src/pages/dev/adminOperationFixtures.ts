@@ -93,6 +93,29 @@ export function operationFixtures() {
       },
     ],
   }
+  rows['board-posts'] = [
+    {
+      id: 81,
+      title: '공모전 준비 경험을 공유합니다',
+      content: '커뮤니티 게시글 관리 미리보기입니다.',
+      authorId: 501,
+    },
+  ]
+  rows.comments = [
+    { id: 801, content: '공개 댓글입니다.', deletedAt: null, restorable: false },
+    {
+      id: 802,
+      content: '관리자가 숨긴 댓글 원문입니다.',
+      deletedAt: '2026-12-04T09:00:00',
+      restorable: true,
+    },
+    {
+      id: 803,
+      content: '작성자가 삭제한 댓글입니다.',
+      deletedAt: '2026-12-04T09:00:00',
+      restorable: false,
+    },
+  ]
   const categories: Category[] = [
     { id: 1, code: 'PLANNING', name: '기획·아이디어', sortOrder: 1 },
     { id: 2, code: 'IT', name: 'IT·소프트웨어', sortOrder: 2 },
@@ -119,6 +142,8 @@ export function operationFixtures() {
     if (resource === 'contests' && action === 'teams')
       return Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `샘플 팀 ${i + 1}` }))
     if (resource === 'posts' && action === 'comments') return []
+    if (resource === 'board-posts' && action === 'comments')
+      return rows.comments.map((c) => ({ ...c }))
     const list = rows[resource]
     if (!list) throw new Error('지원하지 않는 미리보기 요청입니다.')
     const row = list.find((r) => r.id === id)
@@ -138,6 +163,10 @@ export function operationFixtures() {
         if (method === 'delete' || action === 'hide') {
           row.deletedAt = new Date().toISOString()
           if (resource === 'posts') row.status = 'CLOSED'
+          if (resource === 'comments') row.restorable = true
+        } else if (resource === 'comments' && action === 'restore' && row.restorable) {
+          row.deletedAt = null
+          row.restorable = false
         } else if (action === 'review') {
           row.status = body?.action === 'DISMISS' ? 'DISMISSED' : 'RESOLVED'
           row.reviewNote = String(body?.reason)

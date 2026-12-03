@@ -94,6 +94,7 @@ export function AdminShell({
                 { path: 'reports', label: '신고 처리' },
                 { path: 'members', label: '회원 관리' },
                 { path: 'posts', label: '모집글·댓글 관리' },
+                { path: 'board-posts', label: '커뮤니티·댓글 관리' },
                 { path: 'contests', label: '공모전 관리' },
                 { path: 'activity-logs', label: '관리자 활동 로그' },
               ].map((item) => (

@@ -69,6 +69,30 @@ public class CommentModerationService {
                 .toList();
     }
 
+    public record ManagedItem(
+            Long id, Long authorId, String content, LocalDateTime deletedAt, boolean restorable) {}
+
+    @Transactional(readOnly = true)
+    public List<ManagedItem> managedList(Long actor, Long id, boolean board) {
+        access.requireAdmin(actor);
+        var rows =
+                board
+                        ? repository.findByBoardPostIdOrderByCreatedAtAscIdAsc(id)
+                        : repository.findByPostIdOrderByIdAsc(id);
+        return rows.stream()
+                .map(
+                        c ->
+                                new ManagedItem(
+                                        c.getId(),
+                                        c.getAuthorId(),
+                                        c.getDeletedAt() == null || c.isHiddenByAdmin()
+                                                ? c.getContent()
+                                                : "작성자가 삭제한 댓글입니다.",
+                                        c.getDeletedAt(),
+                                        c.isHiddenByAdmin()))
+                .toList();
+    }
+
     /** 신고 간 숨김·복원을 대상 행 기준으로 직렬화한다. 호출자 트랜잭션에서 유지한다. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void lockForModeration(Long actor, Long id) {

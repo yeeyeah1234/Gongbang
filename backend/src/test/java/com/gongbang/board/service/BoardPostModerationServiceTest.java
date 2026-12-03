@@ -48,6 +48,15 @@ class BoardPostModerationServiceTest {
         doThrow(new BusinessException(ErrorCode.NOT_ADMIN)).when(access).requireAdmin(1L);
         assertThatThrownBy(() -> service.target(1L, 8L)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.hide(1L, 8L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.list(1L, "", 0)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void invalidListParametersAreRejectedBeforeQuery() {
+        assertThatThrownBy(() -> service.list(1L, "", -1)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.list(1L, "x".repeat(101), 0))
+                .isInstanceOf(BusinessException.class);
         verifyNoInteractions(repository);
     }
 }

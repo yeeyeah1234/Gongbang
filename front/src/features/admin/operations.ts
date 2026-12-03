@@ -14,12 +14,13 @@ export function formatReportReason(reason?: string) {
   }
   return (labels[code] ?? code) + (separator < 0 ? '' : reason.slice(separator))
 }
-export type Kind = 'notices' | 'members' | 'reports' | 'posts' | 'contests'
+export type Kind = 'notices' | 'members' | 'reports' | 'posts' | 'board-posts' | 'contests'
 export const endpoints: Record<Kind, string> = {
   notices: 'service-notices',
   members: 'member-management',
   reports: 'reports',
   posts: 'posts',
+  'board-posts': 'board-posts',
   contests: 'contests',
 }
 export interface AdminItem {
@@ -42,6 +43,7 @@ export interface AdminItem {
   lastLoginAt?: string | null
   createdAt?: string | null
   deletedAt?: string | null
+  restorable?: boolean
   reason?: string
   targetType?: string
   targetId?: number

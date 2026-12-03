@@ -18,6 +18,37 @@ public class BoardPostModerationService {
     private final BoardPostRepository repository;
     private final AdminMemberService access;
 
+    public record Item(
+            Long id,
+            Long authorId,
+            String title,
+            String content,
+            LocalDateTime deletedAt,
+            LocalDateTime createdAt) {}
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<Item> list(Long actor, String keyword, int page) {
+        access.requireAdmin(actor);
+        if (page < 0 || keyword.length() > 100)
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        return repository
+                .findByTitleContainingIgnoreCase(
+                        keyword,
+                        org.springframework.data.domain.PageRequest.of(
+                                page,
+                                20,
+                                org.springframework.data.domain.Sort.by("id").descending()))
+                .map(
+                        p ->
+                                new Item(
+                                        p.getId(),
+                                        p.getAuthorId(),
+                                        p.getTitle(),
+                                        p.getContent(),
+                                        p.getDeletedAt(),
+                                        p.getCreatedAt()));
+    }
+
     public record Target(Long authorId, String title, String content, LocalDateTime deletedAt) {}
 
     @Transactional(readOnly = true)
