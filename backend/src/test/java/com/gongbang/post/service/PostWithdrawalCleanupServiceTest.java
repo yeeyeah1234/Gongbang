@@ -109,6 +109,7 @@ class PostWithdrawalCleanupServiceTest {
                                         MEMBER_ID, List.of(12L, MY_POST_ID), NOW));
 
         assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThat(error.getMessage()).isEqualTo("참여 팀 또는 모집 정보가 변경됐어요. 다시 탈퇴를 신청해 주세요.");
         verify(applicationCloseService, never()).deletePendingByApplicant(any());
         verify(recruitPostRepository, never()).findByIdForUpdate(any());
     }

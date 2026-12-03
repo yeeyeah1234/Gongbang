@@ -320,7 +320,9 @@ public class PostCommandService {
     public void cleanUpForWithdrawal(
             Long memberId, Collection<Long> lockedPostIds, LocalDateTime now) {
         if (!lockedPostIds.containsAll(findPostIdsForWithdrawal(memberId))) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            // REC-006 ⑥: 다시 신청해야 하는 상황이라 탈퇴 흐름의 재신청 안내를 쓴다 (#193)
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "참여 팀 또는 모집 정보가 변경됐어요. 다시 탈퇴를 신청해 주세요.");
         }
         applicationCloseService.deletePendingByApplicant(memberId);
         for (Long postId :
