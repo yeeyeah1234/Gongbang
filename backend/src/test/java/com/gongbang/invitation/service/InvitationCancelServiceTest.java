@@ -81,6 +81,7 @@ class InvitationCancelServiceTest {
                                         7L, List.of(10L), now));
 
         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThat(exception).hasMessage("참여 팀 또는 모집 정보가 변경됐어요. 다시 탈퇴를 신청해 주세요.");
         verify(teamInvitationRepository, never())
                 .findByInviteeIdAndStatusForUpdate(7L, InvitationStatus.PENDING);
     }

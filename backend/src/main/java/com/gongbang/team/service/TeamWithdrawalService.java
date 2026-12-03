@@ -53,7 +53,8 @@ public class TeamWithdrawalService {
         var member = lifecycle.activeForWithdrawal(memberId);
         var current = teams.findWithdrawalTeams(memberId);
         if (current.stream().anyMatch(meta -> !locked.contains(meta.getId())))
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "참여 팀 정보가 변경됐어요. 다시 탈퇴를 신청해 주세요.");
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "참여 팀 또는 모집 정보가 변경됐어요. 다시 탈퇴를 신청해 주세요.");
         for (var meta : current) {
             var row =
                     memberships

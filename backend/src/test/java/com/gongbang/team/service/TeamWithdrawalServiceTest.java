@@ -131,6 +131,7 @@ class TeamWithdrawalServiceTest {
         when(teams.findWithdrawalTeams(7L)).thenReturn(List.of(), List.of(meta(1, 20)));
         var exception = assertThrows(BusinessException.class, () -> service.prepare(7L));
         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThat(exception).hasMessage("참여 팀 또는 모집 정보가 변경됐어요. 다시 탈퇴를 신청해 주세요.");
         verify(posts, never()).cleanUpForWithdrawal(any(), any(), any());
         verify(invitations, never()).cancelPendingByInviteeForWithdrawal(any(), any(), any());
         verifyNoInteractions(leave);
