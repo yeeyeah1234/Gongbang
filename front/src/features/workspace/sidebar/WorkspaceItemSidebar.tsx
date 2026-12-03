@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { PlusIcon } from '../../../components/icons/Icons'
 import { Button } from '../../../components/ui/Button'
+import { LAUNCHER_SAFE_SCROLL_PB_BELOW_LG_CLASS } from '../floatingLauncher'
 import { NoticeError, NoticeSkeleton } from '../notice/components/NoticeStates'
 import type { LeftMemberChecker } from '../useLeftMemberCheck'
 import { useMinuteTick } from './relativeTime'
@@ -89,7 +90,10 @@ export function WorkspaceItemSidebar({
         </Button>
       </div>
 
-      <div onScroll={closeMenu} className="relative min-h-0 flex-1 overflow-y-auto lg:p-2">
+      <div
+        onScroll={closeMenu}
+        className={`relative min-h-0 flex-1 overflow-y-auto ${LAUNCHER_SAFE_SCROLL_PB_BELOW_LG_CLASS} lg:p-2`}
+      >
         {items ? (
           <ul className="flex flex-col lg:gap-1">
             {items.map((item) => {

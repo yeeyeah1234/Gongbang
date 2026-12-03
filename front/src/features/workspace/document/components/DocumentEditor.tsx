@@ -9,6 +9,10 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import type { Awareness } from 'y-protocols/awareness'
 import { useLoginMember } from '../../../auth/store'
 import { useWorkspace } from '../../context'
+import {
+  LAUNCHER_SAFE_BOTTOM_BELOW_LG_CLASS,
+  LAUNCHER_SAFE_SCROLL_PB_CLASS,
+} from '../../floatingLauncher'
 import { NoticeSkeleton } from '../../notice/components/NoticeStates'
 import { isValidMemberColorIndex, resolveCursorColor } from '../cursorColor'
 import { ImeSafeCollaborationCaret } from '../imeSafeCollaborationCaret'
@@ -31,7 +35,7 @@ const CARET_LABEL_IDLE_MS = 3_000
 const EDITOR_PROPS: EditorProps = {
   attributes: {
     'aria-label': '문서 본문',
-    class: 'px-6 pt-6 pb-16 lg:px-8',
+    class: `px-6 pt-6 lg:px-8 ${LAUNCHER_SAFE_SCROLL_PB_CLASS}`,
   },
   // 선택 영역이 없는 상태에서 http(s) URL만 붙여넣을 때도 즉시 클릭 가능한 링크로 삽입
   handlePaste: (view, event) => {
@@ -174,7 +178,9 @@ function DocumentSyncStatusOverlay({
   }, [saveState])
 
   return (
-    <div className="pointer-events-none absolute right-4 bottom-4 z-10">
+    <div
+      className={`pointer-events-none absolute right-4 bottom-4 z-10 ${LAUNCHER_SAFE_BOTTOM_BELOW_LG_CLASS}`}
+    >
       <DocumentSaveStatus state={saveState} onRetry={retrySync} />
     </div>
   )

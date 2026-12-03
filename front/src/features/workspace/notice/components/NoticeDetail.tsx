@@ -1,5 +1,6 @@
 import { Badge } from '../../../../components/ui/Badge'
 import { Button } from '../../../../components/ui/Button'
+import { LAUNCHER_SAFE_SCROLL_PB_CLASS } from '../../floatingLauncher'
 import { formatMemberName, type LeftMemberChecker } from '../../useLeftMemberCheck'
 import { formatNoticeDateTime } from '../format'
 import { linkify } from '../linkify'
@@ -25,7 +26,7 @@ export function NoticeDetail({ notice, isLeftMember, actions }: NoticeDetailProp
     isLeftMember?.(notice.author.memberId, notice.author.nickname) ?? false,
   )
   return (
-    <article className="p-6 lg:p-10">
+    <article className={`px-6 pt-6 lg:px-10 lg:pt-10 ${LAUNCHER_SAFE_SCROLL_PB_CLASS}`}>
       <header className="flex flex-col-reverse gap-4 border-b border-divider pb-6 xl:flex-row xl:justify-between">
         <div className="flex min-w-0 flex-col items-start gap-2">
           {notice.isPinned && <Badge variant="primary-soft">상단 고정</Badge>}
