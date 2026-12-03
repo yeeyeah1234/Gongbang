@@ -143,6 +143,16 @@ class ApplicationCommandServiceTest {
     }
 
     @Test
+    @DisplayName("관리자 숨김 뒤 복원되어 CLOSED로 남은 글에는 지원할 수 없다 (409 POST_COMPLETED, ADM-03 ⑦)")
+    void 복원된_CLOSED_글이면_409() {
+        givenPost(TODAY.minusDays(1), TODAY.plusDays(7), PostStatus.CLOSED);
+
+        assertThat(errorOf(MEMBER_ID)).isEqualTo(ErrorCode.POST_COMPLETED);
+        verify(applicationRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(recruitNotifier);
+    }
+
+    @Test
     @DisplayName("모집 종료일이 어제면 409 RECRUIT_PERIOD_ENDED")
     void 모집_기간이_끝났으면_409() {
         givenPost(TODAY.minusDays(7), TODAY.minusDays(1), PostStatus.RECRUITING);

@@ -8,7 +8,6 @@ import com.gongbang.application.dto.ApplicationCreateResponse;
 import com.gongbang.application.repository.ApplicationRepository;
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
-import com.gongbang.post.domain.PostStatus;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.dto.TeamJoinResult;
 import com.gongbang.post.service.PostCommandService;
@@ -55,7 +54,8 @@ public class ApplicationCommandService {
         if (post.getAuthorId().equals(memberId)) {
             throw new BusinessException(ErrorCode.CANNOT_APPLY_OWN_POST);
         }
-        if (post.getStatus() == PostStatus.COMPLETED) {
+        // 모집중이 아니면 막는다 (③). 관리자 숨김을 복원한 글은 상태가 CLOSED로 남는다 (ADM-03 ⑦)
+        if (!post.isRecruiting()) {
             throw new BusinessException(ErrorCode.POST_COMPLETED);
         }
         if (today.isAfter(post.getRecruitEndDate())) {

@@ -20,8 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * INT-005 확정 팀원 등록 공통 처리 (API 명세서 TeamJoinService.join). 지원 수락(REC-004)과 팀 초대 수락(김건우)이 같이 쓴다.
  *
- * <p>모집글 행을 잠근 뒤(SELECT … FOR UPDATE) 정원을 확인하고 올린다 (AGENTS.md 7). 잠금 순서는 recruit_post →
- * team(TeamService) → application. 부르는 쪽 트랜잭션에 참여한다.
+ * <p>모집글 행을 잠근 뒤(SELECT … FOR UPDATE) 정원을 확인하고 올린다 (AGENTS.md 7). 부르는 쪽 트랜잭션에 참여한다.
+ *
+ * <p>잠금 순서: recruit_post → application(수락·초대 수락이 join 전에 잠근다) → team → member. 팀을 새로 만들 때는 팀 행이 아직
+ * 없어 member를 먼저 잠근다. member는 상태 확인용 공유 잠금(FOR SHARE, MemberLifecycleService)이다. 회원 탈퇴도 모집글을 회원보다 먼저
+ * 잠근다.
  *
  * <p><b>부르는 쪽 주의</b>: 트랜잭션을 READ COMMITTED로 시작하거나, join 전에 일반 조회(잠그지 않는 SELECT)를 하지 않는다. MySQL
  * 기본(REPEATABLE READ)에서 잠금 전에 일반 조회를 하면 그 순간으로 읽기 시점이 고정되어, 잠금을 기다리는 사이 다른 요청이 만든 팀을 보지 못하고 팀을 또

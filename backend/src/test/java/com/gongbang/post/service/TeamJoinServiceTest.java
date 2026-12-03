@@ -18,6 +18,7 @@ import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.global.websocket.TeamEventPublisher;
 import com.gongbang.invitation.service.InvitationCancelService;
+import com.gongbang.member.service.MemberLifecycleService;
 import com.gongbang.post.domain.PostStatus;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.dto.TeamJoinResult;
@@ -46,6 +47,7 @@ class TeamJoinServiceTest {
     private static final Long MEMBER_ID = 20L;
     private static final Long TEAM_ID = 300L;
 
+    @Mock private MemberLifecycleService lifecycle;
     @Mock private PostCommandService postCommandService;
     @Mock private TeamService teamService;
     @Mock private ApplicationCloseService applicationCloseService;
@@ -61,8 +63,7 @@ class TeamJoinServiceTest {
     void setUp() {
         teamJoinService =
                 new TeamJoinService(
-                        org.mockito.Mockito.mock(
-                                com.gongbang.member.service.MemberLifecycleService.class),
+                        lifecycle,
                         postCommandService,
                         teamService,
                         applicationCloseService,
@@ -101,6 +102,10 @@ class TeamJoinServiceTest {
 
         TeamJoinResult result = teamJoinService.join(POST_ID, MEMBER_ID, NOW);
 
+        // 팀을 만들기 전에 작성자와 새 팀원이 탈퇴 회원이 아닌지 잠가 확인한다
+        InOrder order = org.mockito.Mockito.inOrder(lifecycle, teamService);
+        order.verify(lifecycle).lockActiveMembers(java.util.List.of(AUTHOR_ID, MEMBER_ID));
+        order.verify(teamService).createTeam(POST_ID, "AI 팀원 모집", AUTHOR_ID);
         verify(teamService).addMember(TEAM_ID, MEMBER_ID);
         verify(chatMembershipService).createTeamRoom(TEAM_ID, AUTHOR_ID);
         verify(chatMembershipService).addMemberToTeamRoom(TEAM_ID, MEMBER_ID);
@@ -121,6 +126,8 @@ class TeamJoinServiceTest {
         TeamJoinResult result = teamJoinService.join(POST_ID, MEMBER_ID, NOW);
 
         verify(teamService, never()).createTeam(anyLong(), anyString(), anyLong());
+        // 있는 팀에 넣을 때의 회원 확인은 TeamService.addMember가 한다
+        verifyNoInteractions(lifecycle);
         verify(chatMembershipService, never()).createTeamRoom(anyLong(), anyLong());
         verify(chatMembershipService).addMemberToTeamRoom(TEAM_ID, MEMBER_ID);
         verify(teamEventPublisher).publish(TEAM_ID, "MEMBER_JOINED", MEMBER_ID, MEMBER_ID);
