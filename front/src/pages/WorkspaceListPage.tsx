@@ -7,6 +7,7 @@ import { Toast } from '../components/ui/Toast'
 import { DeleteTeamModal } from '../features/workspace/components/DeleteTeamModal'
 import { LeaveTeamModal } from '../features/workspace/components/LeaveTeamModal'
 import { TeamCard } from '../features/workspace/components/TeamCard'
+import { LAUNCHER_SAFE_SCROLL_PB_CLASS } from '../features/workspace/floatingLauncher'
 import { useDeleteTeam, useLeaveTeam, useMyTeams, workspaceKeys } from '../features/workspace/hooks'
 import type { MyTeam } from '../features/workspace/types'
 import { useTimedToast } from '../hooks/useTimedToast'
@@ -120,7 +121,9 @@ export default function WorkspaceListPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1680px] px-4 py-10 sm:px-6 lg:px-12 xl:px-[120px]">
+    <div
+      className={`mx-auto w-full max-w-[1680px] px-4 pt-10 sm:px-6 lg:px-12 xl:px-[120px] ${LAUNCHER_SAFE_SCROLL_PB_CLASS}`}
+    >
       <h1 className="text-title font-bold text-text">워크스페이스</h1>
 
       {isLoading ? (

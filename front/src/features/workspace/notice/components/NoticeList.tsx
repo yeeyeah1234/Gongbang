@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../../../components/ui/Button'
+import { LAUNCHER_SAFE_SCROLL_PB_BELOW_LG_CLASS } from '../../floatingLauncher'
 import type { LeftMemberChecker } from '../../useLeftMemberCheck'
 import type { useNoticeList } from '../hooks'
 import type { NoticeListItemData } from '../types'
@@ -74,7 +75,10 @@ export function NoticeList({
           <p className="text-small text-text-sub">작성 버튼은 팀장에게만 보여요</p>
         </div>
       )}
-      <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-y-auto lg:p-2">
+      <div
+        ref={scrollRef}
+        className={`relative min-h-0 flex-1 overflow-y-auto ${LAUNCHER_SAFE_SCROLL_PB_BELOW_LG_CLASS} lg:p-2`}
+      >
         {data ? (
           <>
             <ul className="flex flex-col lg:gap-1">

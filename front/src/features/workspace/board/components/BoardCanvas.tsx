@@ -13,6 +13,7 @@ import type { Awareness } from 'y-protocols/awareness'
 import type { MemberColorIndex } from '../../../../components/ui/Avatar'
 import { useLoginMember } from '../../../auth/store'
 import { useWorkspace } from '../../context'
+import { LAUNCHER_SAFE_BOTTOM_BELOW_LG_CLASS } from '../../floatingLauncher'
 import { useIsPhone } from '../../useIsPhone'
 import { DocumentSaveStatus } from '../../document/components/DocumentSaveStatus'
 import { isValidMemberColorIndex, resolveCursorColor } from '../../document/cursorColor'
@@ -145,9 +146,11 @@ function BoardSyncStatusOverlay({
     onForbidden,
   })
 
-  // Excalidraw 기본 오른쪽 아래 버튼(? 도움말)과 겹치지 않도록 바로 위(bottom-16)에 둔다
+  // Excalidraw 기본 오른쪽 아래 버튼(? 도움말)과 겹치지 않도록 바로 위(bottom-16)에 두고, 1024px 미만은 전역 채팅 런처 위로 올린다
   return (
-    <div className="pointer-events-none absolute right-4 bottom-16 z-10">
+    <div
+      className={`pointer-events-none absolute right-4 bottom-16 z-10 ${LAUNCHER_SAFE_BOTTOM_BELOW_LG_CLASS}`}
+    >
       <DocumentSaveStatus state={saveState} onRetry={retrySync} />
     </div>
   )

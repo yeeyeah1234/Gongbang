@@ -25,6 +25,7 @@ import {
 import type { CalendarEventData } from '../features/workspace/calendar/types'
 import { GONE_MESSAGE, useCalendarDialog } from '../features/workspace/calendar/useCalendarDialog'
 import { useWorkspace } from '../features/workspace/context'
+import { LAUNCHER_SAFE_SCROLL_PB_BELOW_XL_CLASS } from '../features/workspace/floatingLauncher'
 import { workspaceKeys } from '../features/workspace/hooks'
 import { NoticeConfirmModal } from '../features/workspace/notice/components/NoticeConfirmModal'
 import { useLeftMemberCheck } from '../features/workspace/useLeftMemberCheck'
@@ -275,7 +276,7 @@ function CalendarTab() {
       {/* inert: 공통 Modal에 포커스 가두기가 없어 Tab으로 뒤쪽 버튼을 누르지 못하게 */}
       <div
         inert={showing !== null}
-        className="flex flex-1 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto"
+        className={`flex flex-1 flex-col gap-4 ${LAUNCHER_SAFE_SCROLL_PB_BELOW_XL_CLASS} lg:min-h-0 lg:overflow-y-auto`}
       >
         <CalendarToolbar
           title={title}
