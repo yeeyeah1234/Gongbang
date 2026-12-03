@@ -32,10 +32,11 @@ import { LinkModal } from './LinkModal'
 const CARET_LABEL_IDLE_MS = 3_000
 
 // useEditor 옵션 객체가 매 렌더 새로 만들어지지 않도록 모듈 상수로 고정한다
+// 1024px 미만은 저장 상태 상자가 런처 위(88px)에 떠서, 상자 높이만큼 더 비운다 (88 + 36 + 12)
 const EDITOR_PROPS: EditorProps = {
   attributes: {
     'aria-label': '문서 본문',
-    class: `px-6 pt-6 lg:px-8 ${LAUNCHER_SAFE_SCROLL_PB_CLASS}`,
+    class: `px-6 pt-6 lg:px-8 ${LAUNCHER_SAFE_SCROLL_PB_CLASS} max-lg:pb-[136px]`,
   },
   // 선택 영역이 없는 상태에서 http(s) URL만 붙여넣을 때도 즉시 클릭 가능한 링크로 삽입
   handlePaste: (view, event) => {
