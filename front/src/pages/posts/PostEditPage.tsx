@@ -36,10 +36,12 @@ function serverErrorToField(code: string | null): PostFormErrors | null {
 // 서버도 작성자인지 다시 확인한다 (403 NOT_POST_AUTHOR).
 export default function PostEditPage() {
   const postId = Number(useParams().postId)
+  // 정수가 아닌 주소(/1.5 등)는 조회하지 않으므로 바로 「없는 글」로 보여 준다
+  const isValidId = Number.isInteger(postId) && postId > 0
   const { data: post, isPending, isError, error } = usePostDetail(postId)
 
-  if (isError || !(postId > 0)) {
-    const notFound = getApiError(error).code === 'POST_NOT_FOUND' || !(postId > 0)
+  if (isError || !isValidId) {
+    const notFound = getApiError(error).code === 'POST_NOT_FOUND' || !isValidId
     return (
       <Blocked
         message={

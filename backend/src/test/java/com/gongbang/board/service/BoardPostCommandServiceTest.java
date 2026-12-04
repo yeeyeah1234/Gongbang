@@ -182,6 +182,34 @@ class BoardPostCommandServiceTest {
     }
 
     @Test
+    @DisplayName("제목 50자·내용 2,000자는 이모지도 한 글자로 센다 (BRD-002 ①)")
+    void 이모지는_한_글자() {
+        String title = "😀".repeat(50);
+        String content = "😀".repeat(2000);
+        given(boardPostRepository.save(any())).willAnswer(call -> call.getArgument(0));
+
+        service.create(
+                AUTHOR_ID, new BoardPostRequest(BoardCategory.TIP, null, title, content, null));
+
+        ArgumentCaptor<BoardPost> saved = ArgumentCaptor.forClass(BoardPost.class);
+        verify(boardPostRepository).save(saved.capture());
+        assertThat(saved.getValue().getTitle()).isEqualTo(title);
+        assertThat(
+                        fails(
+                                        () ->
+                                                service.create(
+                                                        AUTHOR_ID,
+                                                        new BoardPostRequest(
+                                                                BoardCategory.TIP,
+                                                                null,
+                                                                title + "😀",
+                                                                "내용",
+                                                                null)))
+                                .getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    @Test
     @DisplayName("결과물 링크는 결과물 자랑에서만 저장하고 공통 URL 정책(대소문자 무관 http(s), 호스트 필수)만 받는다 (BRD-002 ②, #120)")
     void 결과물_링크() {
         given(boardPostRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));

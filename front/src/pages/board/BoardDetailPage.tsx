@@ -28,6 +28,8 @@ function formatDateTime(dateTime: string) {
 // BRD-004 게시글 상세. 비회원도 본다 (BRD-001 ②).
 export default function BoardDetailPage() {
   const boardPostId = Number(useParams().boardPostId)
+  // 정수가 아닌 주소(/1.5 등)는 조회하지 않으므로 바로 「없는 글」로 보여 준다
+  const isValidId = Number.isInteger(boardPostId) && boardPostId > 0
   const { data: post, isPending, isError, error, refetch } = useBoardDetail(boardPostId)
   const toast = useTimedToast()
   const location = useLocation()
@@ -42,9 +44,9 @@ export default function BoardDetailPage() {
     navigate(location.pathname, { replace: true, state: null })
   }, [notice, show, navigate, location.pathname])
 
-  if (isError || !(boardPostId > 0)) {
+  if (isError || !isValidId) {
     // BRD-003 ⑤ 삭제되었거나 없는 글
-    const notFound = getApiError(error).code === 'BOARD_POST_NOT_FOUND' || !(boardPostId > 0)
+    const notFound = getApiError(error).code === 'BOARD_POST_NOT_FOUND' || !isValidId
     return (
       <main className={`${PAGE_CLASS} flex flex-col items-center gap-6 py-32 text-center md:py-32`}>
         <title>커뮤니티 게시판 | 공방</title>

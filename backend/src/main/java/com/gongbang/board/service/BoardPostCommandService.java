@@ -132,6 +132,11 @@ public class BoardPostCommandService {
     private record Values(
             BoardCategory category, Long contestId, String title, String content, String linkUrl) {}
 
+    // 모집글(PST-002)과 같이 이모지도 한 글자로 센다
+    private static int codePoints(String value) {
+        return value.codePointCount(0, value.length());
+    }
+
     /** BRD-002 ①②④ 검사. 제목·내용은 앞뒤 공백을 빼고 센다. */
     private Values validate(BoardPostRequest request) {
         if (request == null || request.category() == null) {
@@ -145,7 +150,7 @@ public class BoardPostCommandService {
         if (content.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, CONTENT_REQUIRED);
         }
-        if (title.length() > TITLE_MAX || content.length() > CONTENT_MAX) {
+        if (codePoints(title) > TITLE_MAX || codePoints(content) > CONTENT_MAX) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
