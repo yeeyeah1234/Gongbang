@@ -41,7 +41,8 @@ public class SearchService {
             int size,
             Long memberId) {
         String trimmed = keyword == null ? "" : keyword.trim();
-        if (trimmed.length() < MIN_KEYWORD_LENGTH) {
+        // #244: 이모지 1개(UTF-16 length=2)가 통과하지 않도록 유니코드 코드포인트 수로 검사한다
+        if (trimmed.codePointCount(0, trimmed.length()) < MIN_KEYWORD_LENGTH) {
             throw new BusinessException(ErrorCode.KEYWORD_TOO_SHORT);
         }
         SearchType searchType = SearchType.from(type);

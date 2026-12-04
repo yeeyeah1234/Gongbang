@@ -1,10 +1,12 @@
 package com.gongbang.contest.repository;
 
 import com.gongbang.contest.domain.Contest;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,6 +14,11 @@ import org.springframework.data.repository.query.Param;
 public interface ContestRepository extends JpaRepository<Contest, Long> {
 
     Optional<Contest> findBySourceUrl(String sourceUrl);
+
+    /** CRW-01 (#246): 동시 배치 갱신 시 같은 공모전 행을 직렬화한다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Contest c where c.sourceUrl = :sourceUrl")
+    Optional<Contest> findBySourceUrlForUpdate(@Param("sourceUrl") String sourceUrl);
 
     @Query("select c from Contest c join fetch c.category where c.id = :id")
     Optional<Contest> findWithCategoryById(@Param("id") Long id);

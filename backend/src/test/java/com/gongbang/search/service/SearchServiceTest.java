@@ -56,9 +56,9 @@ class SearchServiceTest {
     }
 
     @Test
-    @DisplayName("앞뒤 공백을 지운 검색어가 2글자 미만이면 400 KEYWORD_TOO_SHORT")
+    @DisplayName("앞뒤 공백을 지운 검색어가 2글자 미만(이모지 1개 포함)이면 400 KEYWORD_TOO_SHORT")
     void 검색어가_짧으면_400() {
-        for (String keyword : new String[] {null, "", "   ", " a ", "가"}) {
+        for (String keyword : new String[] {null, "", "   ", " a ", "가", "😀"}) {
             BusinessException e =
                     assertThrows(
                             BusinessException.class,

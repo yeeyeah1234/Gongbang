@@ -294,9 +294,9 @@ export default function ContestDetailPage() {
                 title={contest.isClosed ? CLOSED_RECRUIT_MESSAGE : undefined}
               >
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   size="md"
-                  className="flex-1"
+                  className="flex-1 enabled:border-primary enabled:text-primary enabled:hover:bg-primary-soft"
                   disabled={contest.isClosed}
                   onClick={handleWritePost}
                 >

@@ -1,35 +1,30 @@
 package com.gongbang.contest.service;
 
 import com.gongbang.contest.domain.Category;
-import com.gongbang.contest.domain.Contest;
-import com.gongbang.contest.domain.ContestDeadlineChangedEvent;
 import com.gongbang.contest.dto.ContestBatchItem;
 import com.gongbang.contest.dto.ContestBatchResponse;
 import com.gongbang.contest.repository.CategoryRepository;
-import com.gongbang.contest.repository.ContestRepository;
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.global.validation.UrlPolicy;
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class ContestBatchService {
 
-    private final ContestRepository contestRepository;
     private final CategoryRepository categoryRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final ContestBatchItemWriter itemWriter;
 
-    @Transactional
+    private record PreparedItem(ContestBatchItem item, Category category) {}
+
     public ContestBatchResponse upsert(Iterable<ContestBatchItem> items) {
-        int created = 0;
-        int updated = 0;
-        int deadlineChanged = 0;
-
+        // 쓰기 전에 배치 전체의 URL·분야 코드를 먼저 검증해, 잘못된 배치가 일부만 저장되지 않게 한다
+        List<PreparedItem> prepared = new ArrayList<>();
         for (ContestBatchItem raw : items) {
             // #120 공통 URL 정책: 대소문자 무관 http(s) + 호스트 필수, 빈 값은 null. 어기면 INVALID_INPUT
             ContestBatchItem item =
@@ -43,27 +38,36 @@ public class ContestBatchService {
                                                     ErrorCode.INVALID_INPUT,
                                                     "존재하지 않는 categoryCode입니다: "
                                                             + item.categoryCode()));
+            prepared.add(new PreparedItem(item, category));
+        }
 
-            Optional<Contest> existing = contestRepository.findBySourceUrl(item.sourceUrl());
+        int created = 0;
+        int updated = 0;
+        int deadlineChanged = 0;
 
-            if (existing.isEmpty()) {
-                contestRepository.save(Contest.create(item.sourceUrl(), category, item));
-                created++;
-                continue;
+        for (PreparedItem entry : prepared) {
+            ContestBatchItemWriter.Outcome outcome =
+                    upsertWithRetry(entry.item(), entry.category());
+            switch (outcome) {
+                case CREATED -> created++;
+                case UPDATED -> updated++;
+                case DEADLINE_CHANGED -> {
+                    updated++;
+                    deadlineChanged++;
+                }
             }
-
-            Contest contest = existing.get();
-            boolean deadlineMoved = !contest.getEndDate().equals(item.deadline());
-            contest.update(category, item);
-            if (deadlineMoved) {
-                deadlineChanged++;
-                // CRW-01 ⑦, CAL-06: 연결된 팀의 자동 일정·예약 알림 갱신은 캘린더(이상현)가 커밋 후에 받아서 처리한다
-                eventPublisher.publishEvent(
-                        new ContestDeadlineChangedEvent(contest.getId(), contest.getEndDate()));
-            }
-            updated++;
         }
 
         return new ContestBatchResponse(created, updated, deadlineChanged);
+    }
+
+    /** #246: 같은 새 공모전이 동시에 들어와 UNIQUE 충돌이 나면 커밋된 행을 다시 읽어 갱신한다. */
+    private ContestBatchItemWriter.Outcome upsertWithRetry(
+            ContestBatchItem item, Category category) {
+        try {
+            return itemWriter.upsertOne(item, category);
+        } catch (DataIntegrityViolationException duplicate) {
+            return itemWriter.upsertOne(item, category);
+        }
     }
 }

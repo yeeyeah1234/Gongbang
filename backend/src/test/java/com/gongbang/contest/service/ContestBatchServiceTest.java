@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,7 +47,9 @@ class ContestBatchServiceTest {
     @BeforeEach
     void setUp() {
         contestBatchService =
-                new ContestBatchService(contestRepository, categoryRepository, eventPublisher);
+                new ContestBatchService(
+                        categoryRepository,
+                        new ContestBatchItemWriter(contestRepository, eventPublisher));
     }
 
     private ContestBatchItem item(String sourceUrl, LocalDate deadline) {
@@ -70,7 +73,7 @@ class ContestBatchServiceTest {
 
     private Contest savedContest() {
         ArgumentCaptor<Contest> captor = ArgumentCaptor.forClass(Contest.class);
-        verify(contestRepository).save(captor.capture());
+        verify(contestRepository).saveAndFlush(captor.capture());
         return captor.getValue();
     }
 
@@ -78,7 +81,7 @@ class ContestBatchServiceTest {
     @DisplayName("처음 보는 sourceUrl이면 새로 생성하고 created를 올린다")
     void 신규_공모전은_생성한다() {
         given(categoryRepository.findByCode("PLANNING")).willReturn(Optional.of(planningCategory));
-        given(contestRepository.findBySourceUrl("url-1")).willReturn(Optional.empty());
+        given(contestRepository.findBySourceUrlForUpdate("url-1")).willReturn(Optional.empty());
 
         ContestBatchResponse result =
                 contestBatchService.upsert(List.of(item("url-1", LocalDate.of(2026, 12, 6))));
@@ -86,7 +89,7 @@ class ContestBatchServiceTest {
         assertThat(result.created()).isEqualTo(1);
         assertThat(result.updated()).isZero();
         assertThat(result.deadlineChanged()).isZero();
-        verify(contestRepository).save(any(Contest.class));
+        verify(contestRepository).saveAndFlush(any(Contest.class));
         verify(eventPublisher, never()).publishEvent(any());
     }
 
@@ -116,7 +119,8 @@ class ContestBatchServiceTest {
         given(categoryRepository.findByCode("PLANNING")).willReturn(Optional.of(planningCategory));
         Contest existing =
                 Contest.create("url-2", planningCategory, item("url-2", LocalDate.of(2026, 12, 6)));
-        given(contestRepository.findBySourceUrl("url-2")).willReturn(Optional.of(existing));
+        given(contestRepository.findBySourceUrlForUpdate("url-2"))
+                .willReturn(Optional.of(existing));
 
         ContestBatchResponse result =
                 contestBatchService.upsert(List.of(item("url-2", LocalDate.of(2026, 12, 6))));
@@ -134,7 +138,8 @@ class ContestBatchServiceTest {
         Contest existing =
                 Contest.create("url-3", planningCategory, item("url-3", LocalDate.of(2026, 12, 6)));
         ReflectionTestUtils.setField(existing, "id", 3L);
-        given(contestRepository.findBySourceUrl("url-3")).willReturn(Optional.of(existing));
+        given(contestRepository.findBySourceUrlForUpdate("url-3"))
+                .willReturn(Optional.of(existing));
 
         ContestBatchResponse result =
                 contestBatchService.upsert(List.of(item("url-3", LocalDate.of(2026, 12, 20))));
@@ -151,7 +156,7 @@ class ContestBatchServiceTest {
     @DisplayName("홈페이지 주소는 공통 URL 정책으로 앞뒤 공백을 지우고 대문자 스킴도 받는다 (#120)")
     void 홈페이지_주소는_공통_정책으로_정규화한다() {
         given(categoryRepository.findByCode("PLANNING")).willReturn(Optional.of(planningCategory));
-        given(contestRepository.findBySourceUrl("url-4")).willReturn(Optional.empty());
+        given(contestRepository.findBySourceUrlForUpdate("url-4")).willReturn(Optional.empty());
 
         contestBatchService.upsert(
                 List.of(
@@ -167,7 +172,7 @@ class ContestBatchServiceTest {
     @DisplayName("홈페이지 주소가 비어 있으면 null로 저장한다 (#120)")
     void 빈_홈페이지_주소는_null로_저장한다() {
         given(categoryRepository.findByCode("PLANNING")).willReturn(Optional.of(planningCategory));
-        given(contestRepository.findBySourceUrl("url-5")).willReturn(Optional.empty());
+        given(contestRepository.findBySourceUrlForUpdate("url-5")).willReturn(Optional.empty());
 
         contestBatchService.upsert(
                 List.of(itemWithHomepage("url-5", LocalDate.of(2026, 12, 6), "   ")));
@@ -188,6 +193,26 @@ class ContestBatchServiceTest {
 
             assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
         }
-        verify(contestRepository, never()).save(any());
+        verify(contestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("동시 배치 삽입으로 UNIQUE 충돌이 나면 재조회해 갱신으로 처리한다 (#246)")
+    void 동시_삽입_충돌은_재조회해_갱신한다() {
+        given(categoryRepository.findByCode("PLANNING")).willReturn(Optional.of(planningCategory));
+        Contest createdByOther =
+                Contest.create("url-7", planningCategory, item("url-7", LocalDate.of(2026, 12, 6)));
+        given(contestRepository.findBySourceUrlForUpdate("url-7"))
+                .willReturn(Optional.empty())
+                .willReturn(Optional.of(createdByOther));
+        given(contestRepository.saveAndFlush(any(Contest.class)))
+                .willThrow(new DataIntegrityViolationException("uk_contest_source_url"));
+
+        ContestBatchResponse result =
+                contestBatchService.upsert(List.of(item("url-7", LocalDate.of(2026, 12, 6))));
+
+        assertThat(result.created()).isZero();
+        assertThat(result.updated()).isEqualTo(1);
+        assertThat(result.deadlineChanged()).isZero();
     }
 }
