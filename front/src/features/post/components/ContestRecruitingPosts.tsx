@@ -3,7 +3,7 @@ import { todayString } from '../postForm'
 import type { PostListItem } from '../types'
 import { StatusBadge } from './PostApplyPanel'
 
-// 모집 종료일까지 남은 날 (D-14, 당일은 D-Day). 날짜만 비교한다 (서버·기기 모두 한국 시간 전제)
+// 모집 종료일까지 남은 날 (D-14, 당일은 D-Day). 날짜만 비교한다 (todayString은 한국 날짜)
 function dDayLabel(recruitEndDate: string, today: string = todayString()) {
   const days = Math.round((Date.parse(recruitEndDate) - Date.parse(today)) / 86_400_000)
   return days <= 0 ? 'D-Day' : `D-${days}`

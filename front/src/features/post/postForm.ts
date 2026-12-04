@@ -80,13 +80,9 @@ export const EMPTY_POST_FORM: PostFormValues = {
   content: '',
 }
 
-// 사용자 기기 날짜(한국 시간 전제)를 YYYY-MM-DD로
+// 오늘 날짜(YYYY-MM-DD). 서버 판단과 맞도록 기기 시간대와 상관없이 한국 날짜를 쓴다 (한국은 서머타임이 없어 +9시간).
 export function todayString(now: Date = new Date()) {
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('-')
+  return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
 }
 
 // PST-002 ④, AGENTS.md 9: http:// 또는 https://로 시작하고 주소(호스트)가 있어야 한다
