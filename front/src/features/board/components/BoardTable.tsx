@@ -6,10 +6,10 @@ import { BOARD_CATEGORY_LABELS } from '../types'
 import type { BoardListItem } from '../types'
 
 // 모집글 목록 표(PST-001)와 같은 모양. 제목이 남는 너비를 모두 쓴다.
+// 공모전은 선택 항목이라 컬럼을 두지 않고, 연결한 글만 제목 아래에 이름을 보여 준다 (BRD-001 ④ 「있을 때」)
 const COLUMNS = [
   { label: '말머리', className: 'w-[136px]' },
   { label: '제목', className: '' },
-  { label: '공모전', className: 'w-[280px]' },
   { label: '작성자', className: 'w-[120px]' },
   { label: '작성일', className: 'w-[96px]' },
   { label: '조회수', className: 'w-[80px]' },
@@ -27,7 +27,7 @@ export function BoardTable({ posts, highlight }: { posts: BoardListItem[]; highl
       {/* 좁은 화면(lg 미만)에서는 표 대신 같은 정보를 카드로 보여 준다 */}
       <BoardCards posts={posts} highlight={highlight} />
       <div className="hidden overflow-x-auto lg:block">
-        <table className="w-full min-w-[1180px] table-fixed border-collapse text-left">
+        <table className="w-full min-w-[900px] table-fixed border-collapse text-left">
           <thead>
             <tr className="bg-surface-sub">
               {COLUMNS.map((column) => (
@@ -62,8 +62,10 @@ export function BoardTable({ posts, highlight }: { posts: BoardListItem[]; highl
                   >
                     <Highlight text={post.title} keyword={highlight} />
                   </Link>
+                  {post.contest && (
+                    <p className="truncate text-small text-text-sub">{post.contest.title}</p>
+                  )}
                 </td>
-                <td className="truncate px-3 text-body text-text-sub">{post.contest?.title}</td>
                 <td className="truncate px-3 text-body text-text">
                   <Highlight text={post.author.nickname ?? '탈퇴한 사용자'} keyword={highlight} />
                 </td>
