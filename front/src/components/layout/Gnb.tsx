@@ -112,7 +112,8 @@ function SearchBar({
     event.preventDefault()
     const trimmed = keyword.trim() // SRCH-01 ④
     if (trimmed.length === 0) return // SRCH-03 ②: 공백만 입력하면 아무것도 하지 않는다
-    if (trimmed.length < MIN_KEYWORD_LENGTH) {
+    // #244: 이모지(서로게이트 페어) 1개가 length=2로 통과하지 않도록 유니코드 코드포인트 수로 센다
+    if (Array.from(trimmed).length < MIN_KEYWORD_LENGTH) {
       onInvalid('검색어는 2글자 이상 입력해주세요') // SRCH-03 ①
       return
     }
