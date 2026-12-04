@@ -593,6 +593,7 @@ interface FloatingChatMessengerProps {
   sendRoomMessage: (roomId: number, payload: ChatSendPayload) => boolean
   currentWorkspaceTeamId: number | null
   hideLauncher: boolean
+  hasMobileBottomBar?: boolean
 }
 
 /** 사내 메신저 스타일 우하단 플로팅 채팅 위젯 (워크스페이스 내·외 전 화면 공용) */
@@ -602,6 +603,7 @@ export function FloatingChatMessenger({
   sendRoomMessage,
   currentWorkspaceTeamId,
   hideLauncher,
+  hasMobileBottomBar = false,
 }: FloatingChatMessengerProps) {
   const navigate = useNavigate()
   const isOpen = useFloatingChatStore((s) => s.isOpen)
@@ -659,7 +661,12 @@ export function FloatingChatMessenger({
       {isOpen && (
         <section
           aria-label="미니 채팅 메신저"
-          className="fixed right-4 bottom-[88px] z-40 flex h-[min(560px,calc(100dvh-116px))] w-[min(390px,calc(100vw-32px))] flex-col overflow-hidden rounded-[20px] border border-line bg-surface shadow-modal sm:right-6"
+          className={[
+            'fixed right-4 bottom-[88px] z-40 flex h-[min(560px,calc(100dvh-116px))] w-[min(390px,calc(100vw-32px))] flex-col overflow-hidden rounded-[20px] border border-line bg-surface shadow-modal sm:right-6',
+            hasMobileBottomBar && 'max-md:bottom-[152px] max-md:h-[min(560px,calc(100dvh-180px))]',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           {activeRoom ? (
             <FloatingRoomView
@@ -827,7 +834,12 @@ export function FloatingChatMessenger({
           onClick={toggleMessenger}
           aria-label={isOpen ? '채팅창 닫기' : '채팅 메신저 열기'}
           aria-expanded={isOpen}
-          className="fixed right-5 bottom-5 z-40 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary text-surface shadow-modal transition-transform hover:scale-105 hover:bg-primary-hover focus:ring-2 focus:ring-primary/40 focus:outline-none"
+          className={[
+            'fixed right-5 bottom-5 z-40 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-primary text-surface shadow-modal transition-transform hover:scale-105 hover:bg-primary-hover focus:ring-2 focus:ring-primary/40 focus:outline-none',
+            hasMobileBottomBar && 'max-md:bottom-[84px]',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           {isOpen ? <CloseIcon className="h-6 w-6" /> : <MessageSquareIcon className="h-6 w-6" />}
           {!isOpen && totalUnread > 0 && (

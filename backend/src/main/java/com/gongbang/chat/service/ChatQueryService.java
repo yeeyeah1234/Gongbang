@@ -211,7 +211,7 @@ public class ChatQueryService {
         Set<Long> memberIds = new LinkedHashSet<>();
         for (ChatRoom room : rooms) {
             if (room.getType() == ChatRoomType.DIRECT) {
-                findPartnerId(membersByRoom.getOrDefault(room.getId(), List.of()), myMemberId)
+                findPartnerId(room, membersByRoom.getOrDefault(room.getId(), List.of()), myMemberId)
                         .ifPresent(memberIds::add);
             }
             ChatMessage latest = latestMessageByRoom.get(room.getId());
@@ -233,12 +233,23 @@ public class ChatQueryService {
         String roomName = teamName;
 
         if (room.getType() == ChatRoomType.DIRECT) {
-            Long partnerId = findPartnerId(members, myMemberId).orElse(myMemberId);
-            MemberProfileSummary profile = profiles.get(partnerId);
+            Long partnerId = findPartnerId(room, members, myMemberId).orElse(null);
+            boolean partnerPresent =
+                    partnerId != null
+                            && members.stream()
+                                    .anyMatch(
+                                            crm ->
+                                                    Objects.equals(
+                                                            crm.getId().getMemberId(), partnerId));
+            MemberProfileSummary profile = partnerId != null ? profiles.get(partnerId) : null;
             String nickname = profile != null ? profile.nickname() : "탈퇴한 사용자";
+            String displayName =
+                    (!partnerPresent && !"탈퇴한 사용자".equals(nickname))
+                            ? nickname + " (나간 팀원)"
+                            : nickname;
             String profileImageUrl = profile != null ? profile.profileImageUrl() : null;
-            partner = new ChatRoomResponse.PartnerInfo(partnerId, nickname, profileImageUrl);
-            roomName = nickname;
+            partner = new ChatRoomResponse.PartnerInfo(partnerId, displayName, profileImageUrl);
+            roomName = displayName;
         }
 
         ChatRoomResponse.LastMessageInfo lastMessageInfo =
@@ -271,11 +282,12 @@ public class ChatQueryService {
     }
 
     private static java.util.Optional<Long> findPartnerId(
-            List<ChatRoomMember> members, Long myMemberId) {
+            ChatRoom room, List<ChatRoomMember> members, Long myMemberId) {
         return members.stream()
                 .map(crm -> crm.getId().getMemberId())
                 .filter(id -> id != null && !Objects.equals(id, myMemberId))
-                .findFirst();
+                .findFirst()
+                .or(() -> room.extractDirectPartnerId(myMemberId));
     }
 
     private static int clampPageSize(int size) {

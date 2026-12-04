@@ -1,10 +1,12 @@
 package com.gongbang.chat.repository;
 
 import com.gongbang.chat.domain.ChatRoom;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -12,6 +14,19 @@ import org.springframework.data.repository.query.Param;
 public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
 
     Optional<ChatRoom> findByRoomKey(String roomKey);
+
+    /** 동시 1:1 채팅방 생성 경합 시 중복 키 예외(500) 대신 기존 방을 그대로 쓸 수 있도록 INSERT IGNORE를 수행한다. */
+    @Modifying
+    @Query(
+            value =
+                    "INSERT IGNORE INTO chat_room (team_id, type, room_key, created_at)"
+                            + " VALUES (:teamId, :type, :roomKey, :createdAt)",
+            nativeQuery = true)
+    int insertIgnore(
+            @Param("teamId") Long teamId,
+            @Param("type") String type,
+            @Param("roomKey") String roomKey,
+            @Param("createdAt") LocalDateTime createdAt);
 
     List<ChatRoom> findAllByTeamId(Long teamId);
 

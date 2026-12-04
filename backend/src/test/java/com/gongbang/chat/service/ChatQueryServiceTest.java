@@ -228,4 +228,60 @@ class ChatQueryServiceTest {
         assertThat(result.get(0).name()).isEqualTo("공방팀");
         assertThat(result.get(0).unreadCount()).isEqualTo(2L);
     }
+
+    @Test
+    @DisplayName("1:1 채팅 상대방이 강제 퇴장·나가기 후 참여자에서 빠져도 자기 자신이 아닌 나간 팀원 이름으로 표시된다")
+    void 일대일방_상대_퇴장후_나간팀원_표시() {
+        ChatRoom directRoom = ChatRoom.create(10L, ChatRoomType.DIRECT, "D:10:1:2");
+        ReflectionTestUtils.setField(directRoom, "id", 101L);
+        ChatRoomMember onlyMe = ChatRoomMember.create(101L, 1L);
+        ChatMessage myLastMsg = ChatMessage.create(101L, 1L, ChatMessageType.TEXT, "잘 가세요", null);
+        ReflectionTestUtils.setField(myLastMsg, "id", 20L);
+        ReflectionTestUtils.setField(myLastMsg, "createdAt", LocalDateTime.of(2026, 12, 4, 15, 0));
+
+        given(chatRoomRepository.findJoinedRoomsOrderByRecent(10L, 1L))
+                .willReturn(List.of(directRoom));
+        given(chatRoomMemberRepository.findAllByIdChatRoomIdIn(List.of(101L)))
+                .willReturn(List.of(onlyMe));
+        given(chatMessageRepository.findLatestMessagesByRoomIds(List.of(101L)))
+                .willReturn(List.of(myLastMsg));
+        given(memberService.getProfileSummaries(anyCollection()))
+                .willReturn(
+                        Map.of(
+                                1L, new MemberProfileSummary(1L, "건우", null, List.of()),
+                                2L, new MemberProfileSummary(2L, "상현", "/img/2.png", List.of())));
+        given(teamService.getTeamName(10L)).willReturn("공방팀");
+
+        List<ChatRoomResponse> result = service.getChatRooms(10L, 1L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).name()).isEqualTo("상현 (나간 팀원)");
+        assertThat(result.get(0).partner().memberId()).isEqualTo(2L);
+        assertThat(result.get(0).partner().nickname()).isEqualTo("상현 (나간 팀원)");
+    }
+
+    @Test
+    @DisplayName("1:1 채팅 상대방이 탈퇴해 프로필이 없으면 나간 팀원 접미사 없이 탈퇴한 사용자로 표시된다")
+    void 일대일방_상대_탈퇴후_탈퇴한사용자_표시() {
+        ChatRoom directRoom = ChatRoom.create(10L, ChatRoomType.DIRECT, "D:10:1:2");
+        ReflectionTestUtils.setField(directRoom, "id", 101L);
+        ChatRoomMember onlyMe = ChatRoomMember.create(101L, 1L);
+
+        given(chatRoomRepository.findJoinedRoomsOrderByRecent(10L, 1L))
+                .willReturn(List.of(directRoom));
+        given(chatRoomMemberRepository.findAllByIdChatRoomIdIn(List.of(101L)))
+                .willReturn(List.of(onlyMe));
+        given(chatMessageRepository.findLatestMessagesByRoomIds(List.of(101L)))
+                .willReturn(List.of());
+        given(memberService.getProfileSummaries(anyCollection()))
+                .willReturn(Map.of(2L, new MemberProfileSummary(2L, "탈퇴한 사용자", null, List.of())));
+        given(teamService.getTeamName(10L)).willReturn("공방팀");
+
+        List<ChatRoomResponse> result = service.getChatRooms(10L, 1L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).name()).isEqualTo("탈퇴한 사용자");
+        assertThat(result.get(0).partner().memberId()).isEqualTo(2L);
+        assertThat(result.get(0).partner().nickname()).isEqualTo("탈퇴한 사용자");
+    }
 }

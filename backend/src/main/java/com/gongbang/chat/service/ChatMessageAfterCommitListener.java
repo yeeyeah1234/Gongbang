@@ -58,6 +58,10 @@ public class ChatMessageAfterCommitListener {
             for (ChatRoomMember crm : participants) {
                 if (crm.getId().getMemberId() != null) {
                     profileIds.add(crm.getId().getMemberId());
+                    if (room != null) {
+                        room.extractDirectPartnerId(crm.getId().getMemberId())
+                                .ifPresent(profileIds::add);
+                    }
                 }
             }
         }
@@ -108,7 +112,7 @@ public class ChatMessageAfterCommitListener {
 
             String roomName =
                     resolveRoomNameForParticipant(
-                            roomType, teamName, participants, participantId, profiles);
+                            roomType, room, teamName, participants, participantId, profiles);
             ChatMemberEventPayload memberPayload =
                     new ChatMemberEventPayload(
                             event.teamId(),
@@ -167,6 +171,7 @@ public class ChatMessageAfterCommitListener {
 
     private static String resolveRoomNameForParticipant(
             ChatRoomType roomType,
+            ChatRoom room,
             String teamName,
             List<ChatRoomMember> participants,
             Long participantId,
@@ -174,12 +179,25 @@ public class ChatMessageAfterCommitListener {
         if (roomType == ChatRoomType.TEAM) {
             return teamName;
         }
-        return participants.stream()
-                .map(crm -> crm.getId().getMemberId())
-                .filter(id -> id != null && !Objects.equals(id, participantId))
-                .findFirst()
-                .map(profiles::get)
-                .map(MemberProfileSummary::nickname)
+        java.util.Optional<Long> activePartner =
+                participants.stream()
+                        .map(crm -> crm.getId().getMemberId())
+                        .filter(id -> id != null && !Objects.equals(id, participantId))
+                        .findFirst();
+        if (activePartner.isPresent()) {
+            MemberProfileSummary profile = profiles.get(activePartner.get());
+            return profile != null ? profile.nickname() : "1:1 채팅";
+        }
+        if (room == null) {
+            return "1:1 채팅";
+        }
+        return room.extractDirectPartnerId(participantId)
+                .map(
+                        partnerId -> {
+                            MemberProfileSummary profile = profiles.get(partnerId);
+                            String nickname = profile != null ? profile.nickname() : "탈퇴한 사용자";
+                            return "탈퇴한 사용자".equals(nickname) ? nickname : nickname + " (나간 팀원)";
+                        })
                 .orElse("1:1 채팅");
     }
 
