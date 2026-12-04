@@ -8,6 +8,12 @@ import { Modal } from '../../components/ui/Modal'
 import { useLoginMember } from '../../features/auth/store'
 import { ProofReview } from '../../features/admin/ProofReview'
 import {
+  adminPanel,
+  adminSplitGrid,
+  adminListItem,
+  adminSelectedItem,
+} from '../../features/admin/styles'
+import {
   fetchVerifications,
   reviewVerification,
   type ReviewStatus,
@@ -139,11 +145,11 @@ export function VerificationWorkspace() {
           </div>
         ) : (
           <>
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <div className={adminSplitGrid}>
               {(isWide || !detailOpen) && (
                 <section
                   aria-label="인증 요청 목록"
-                  className="overflow-hidden border border-line-strong bg-surface"
+                  className="flex min-w-0 flex-col overflow-hidden border border-line-strong bg-surface"
                 >
                   <div className="flex items-center justify-between border-b border-divider p-4">
                     <h2 className="text-subheading font-bold">{labels[status]} 요청</h2>
@@ -173,20 +179,20 @@ export function VerificationWorkspace() {
                     ))}
                   </div>
                   {query.data.content.length === 0 ? (
-                    <div className="px-6 py-16 text-center">
+                    <div className="flex flex-1 flex-col justify-center px-6 py-16 text-center">
                       <h3 className="text-body font-bold">{labels[status]} 요청이 없습니다</h3>
                       <p className="mt-2 text-small text-text-sub">
                         다른 상태를 선택하거나 새로고침해 주세요.
                       </p>
                     </div>
                   ) : (
-                    <ul className="divide-y divide-divider">
+                    <ul className="flex-1 divide-y divide-divider">
                       {query.data.content.map((item) => (
                         <li key={item.id}>
                           <button
                             onClick={() => select(item)}
                             aria-pressed={selected?.id === item.id}
-                            className={`w-full cursor-pointer border-l-2 p-4 text-left transition-colors hover:bg-bg focus-visible:outline-2 focus-visible:outline-primary ${selected?.id === item.id ? 'border-text bg-surface-sub' : 'border-transparent'}`}
+                            className={`${adminListItem} ${selected?.id === item.id ? adminSelectedItem : 'border-transparent'}`}
                           >
                             <div className="mb-2 flex items-center justify-between gap-4">
                               <span className="text-small font-medium text-primary">
@@ -255,10 +261,7 @@ export function VerificationWorkspace() {
                 </section>
               )}
               {(isWide || detailOpen) && (
-                <section
-                  aria-label="인증 요청 상세"
-                  className="self-start border border-line-strong bg-surface p-4"
-                >
+                <section aria-label="인증 요청 상세" className={adminPanel}>
                   {!isWide && (
                     <Button className="mb-4" onClick={() => setDetailOpen(false)}>
                       ← 목록으로
@@ -324,7 +327,7 @@ export function VerificationWorkspace() {
                       )}
                     </>
                   ) : (
-                    <p className="py-16 text-center text-body text-text-sub">
+                    <p className="flex min-h-40 items-center justify-center py-16 text-center text-body text-text-sub xl:h-full">
                       목록에서 인증 요청을 선택해 주세요.
                     </p>
                   )}

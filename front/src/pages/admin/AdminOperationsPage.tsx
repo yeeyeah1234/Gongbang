@@ -7,6 +7,13 @@ import { useIsWide } from '../../hooks/useIsWide'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import {
+  adminPanel as panel,
+  adminSplitGrid,
+  adminSectionTitle,
+  adminListItem,
+  adminSelectedItem,
+} from '../../features/admin/styles'
+import {
   readAdmin,
   commandAdmin,
   endpoints,
@@ -50,7 +57,6 @@ const labels: Record<string, string> = {
 }
 const field =
   'min-w-0 w-full rounded-input border border-line-input bg-surface px-4 py-3 text-body focus:border-primary focus:outline-none'
-const panel = 'border border-line-strong bg-surface p-4'
 const descriptions: Record<Kind, string> = {
   notices: '서비스 전체 공지를 작성·수정하고 회원에게 소식을 전달합니다.',
   members: '회원 상태와 로그인 잠금을 확인하고 필요한 운영 조치를 적용합니다.',
@@ -76,7 +82,9 @@ function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-small text-text-sub">{label}</dt>
-      <dd className="mt-1 bg-surface-sub px-3 py-2 text-small break-words">{children ?? '—'}</dd>
+      <dd className="mt-1 bg-surface-sub px-3 py-2 text-body [overflow-wrap:anywhere]">
+        {children ?? '—'}
+      </dd>
     </div>
   )
 }
@@ -242,13 +250,11 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
           {feedback}
         </p>
       )}
-      <div
-        className={`grid items-start gap-4 ${kind === 'contests' ? '' : 'xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]'}`}
-      >
+      <div className={kind === 'contests' ? 'grid items-start gap-4' : adminSplitGrid}>
         {(kind === 'contests' ? contestView === 'list' : isWide || !detailOpen) && (
           <div className="min-w-0 space-y-4">
-            <section className={panel} aria-label="목록">
-              <h2 className="mb-4 text-body font-bold">{listTitles[kind]}</h2>
+            <section className={`${panel} flex h-full flex-col`} aria-label="목록">
+              <h2 className={adminSectionTitle}>{listTitles[kind]}</h2>
               {kind !== 'notices' && kind !== 'reports' && (
                 <form
                   className="mb-4 flex gap-2"
@@ -267,7 +273,9 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                     onChange={(e) => setKeyword(e.target.value)}
                     placeholder={kind === 'members' ? '이메일 또는 닉네임' : '제목 검색'}
                   />
-                  <Button type="submit">검색</Button>
+                  <Button className="shrink-0" type="submit">
+                    검색
+                  </Button>
                 </form>
               )}
               {filters.length > 0 && (
@@ -276,7 +284,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                     <Button
                       key={value}
                       size="sm"
-                      variant={status === value ? 'secondary' : 'outline'}
+                      variant={status === value ? 'primary' : 'outline'}
                       aria-pressed={status === value}
                       onClick={() => {
                         setStatus(value)
@@ -295,7 +303,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                     <Button
                       key={t}
                       size="sm"
-                      variant={type === t ? 'secondary' : 'outline'}
+                      variant={type === t ? 'primary' : 'outline'}
                       aria-pressed={type === t}
                       onClick={() => {
                         setType(t)
@@ -330,7 +338,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                 </div>
               )}
               {query.data?.content.length === 0 && (
-                <div className="py-12 text-center text-text-sub">
+                <div className="flex flex-1 flex-col items-center justify-center gap-4 py-16 text-center text-text-sub">
                   <p>
                     {kind === 'reports'
                       ? `${labels[type] ?? '전체 대상'} · ${labels[status] ?? '전체 상태'}에 해당하는 신고가 없습니다.`
@@ -350,12 +358,12 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                   )}
                 </div>
               )}
-              <div className="divide-y divide-divider">
+              <div className="flex-1 divide-y divide-divider">
                 {query.data?.content.map((item) => (
                   <button
                     key={item.id}
                     aria-pressed={selected?.id === item.id && !creating}
-                    className={`block w-full cursor-pointer border-l-2 px-3 py-4 text-left hover:bg-bg ${selected?.id === item.id && !creating ? 'border-text bg-surface-sub' : 'border-transparent'}`}
+                    className={`${adminListItem} ${selected?.id === item.id && !creating ? adminSelectedItem : 'border-transparent'}`}
                     onClick={() => {
                       setDetailOpen(true)
                       if (kind === 'contests') setContestView('edit')
@@ -365,7 +373,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                     }}
                   >
                     <div className="flex justify-between gap-3">
-                      <span className="font-bold">
+                      <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]">
                         {item.title ??
                           item.nickname ??
                           `${labels[item.targetType ?? ''] ?? '신고'} #${item.id}`}
@@ -380,7 +388,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 line-clamp-2 text-small break-words text-text-sub">
+                    <p className="mt-2 line-clamp-2 text-small [overflow-wrap:anywhere] text-text-sub">
                       {item.email ??
                         (item.reason ? formatReportReason(item.reason) : undefined) ??
                         item.categoryName ??
@@ -393,7 +401,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                   </button>
                 ))}
               </div>
-              <div className="mt-6 flex items-center justify-center gap-4">
+              <div className="mt-6 flex items-center justify-between gap-4 border-t border-divider pt-4">
                 <Button
                   size="sm"
                   disabled={page === 0}
@@ -521,7 +529,7 @@ function NoticeForm({ item, act }: { item?: AdminItem; act: Act }) {
         })
       }}
     >
-      <h2 className="text-subheading font-bold">{item ? '운영 공지 수정' : '새 운영 공지'}</h2>
+      <h2 className={adminSectionTitle}>{item ? '운영 공지 수정' : '새 운영 공지'}</h2>
       <Field label="제목 (필수)">
         <input
           required
@@ -606,7 +614,7 @@ function MemberDetail({ item, act }: { item: AdminItem; act: Act }) {
   return (
     <>
       <div className={panel}>
-        <h2 className="mb-5 text-subheading font-bold">회원 상세 · 로그인 잠금 관리</h2>
+        <h2 className={adminSectionTitle}>회원 상세 · 로그인 잠금 관리</h2>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Info label="이메일">{item.email}</Info>
           <Info label="닉네임">{item.nickname}</Info>
@@ -708,7 +716,7 @@ function ActionForm({
         onAction({ action, reason, ...(action === 'SUSPEND' ? { until: `${until}:00` } : {}) })
       }}
     >
-      <h2 className="text-subheading font-bold">{title}</h2>
+      <h2 className={adminSectionTitle}>{title}</h2>
       <fieldset disabled={disabled}>
         <legend className="mb-2 text-small text-text-sub">적용할 조치를 선택하세요.</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -817,7 +825,7 @@ function ReportDetail({ item, act }: { item: AdminItem; act: Act }) {
   return (
     <>
       <div className={panel}>
-        <h2 className="mb-4 text-subheading font-bold">
+        <h2 className={adminSectionTitle}>
           {detail.data?.report.title ?? item.title ?? `신고 #${item.id}`} ·{' '}
           {labels[item.status ?? '']}
         </h2>
@@ -932,11 +940,11 @@ function PostDetail({ item, act, board = false }: { item: AdminItem; act: Act; b
   return (
     <>
       <div className={panel}>
-        <h2 className="text-subheading font-bold">{item.title}</h2>
+        <h2 className={adminSectionTitle}>{item.title}</h2>
         <p className="mt-2 text-small text-text-sub">
           작성자 #{item.authorId} · {labels[item.status ?? '']}
         </p>
-        <p className="my-6 break-words whitespace-pre-wrap">{item.content}</p>
+        <p className="my-6 [overflow-wrap:anywhere] whitespace-pre-wrap">{item.content}</p>
         {board && media.isPending && <p>이미지·링크를 불러오는 중…</p>}
         {board && media.isError && <p role="alert">{errorText(media.error)}</p>}
         {board && media.data && (
@@ -994,7 +1002,7 @@ function PostDetail({ item, act, board = false }: { item: AdminItem; act: Act; b
         </Button>
       </div>
       <div className={panel}>
-        <h2 className="mb-4 text-subheading font-bold">댓글</h2>
+        <h2 className={adminSectionTitle}>댓글</h2>
         {comments.isPending && <p>불러오는 중…</p>}
         {comments.isError && (
           <p role="alert" className="text-danger">
@@ -1004,7 +1012,7 @@ function PostDetail({ item, act, board = false }: { item: AdminItem; act: Act; b
         {comments.data?.length === 0 && <p className="text-text-sub">등록된 댓글이 없습니다.</p>}
         {comments.data?.map((c) => (
           <div className="border-b border-divider py-4" key={c.id}>
-            <p className="break-words whitespace-pre-wrap">{c.content}</p>
+            <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">{c.content}</p>
             <Button
               className="mt-3"
               size="sm"
@@ -1054,7 +1062,7 @@ function ContestForm({ item, act }: { item: AdminItem; act: Act }) {
         })
       }}
     >
-      <h2 className="text-subheading font-bold">공모전 수정 · 영향 팀 확인</h2>
+      <h2 className={adminSectionTitle}>공모전 수정 · 영향 팀 확인</h2>
       <Field label="제목">
         <input
           required
@@ -1138,7 +1146,7 @@ function CategoryPanel({ act }: { act: Act }) {
   return (
     <>
       <div className={panel}>
-        <h2 className="mb-4 text-subheading font-bold">카테고리 관리</h2>
+        <h2 className={adminSectionTitle}>카테고리 관리</h2>
         <p className="mb-4 text-small text-text-sub">카테고리 이름과 표시 순서를 수정합니다.</p>
         {categories.isPending && <p role="status">카테고리를 불러오는 중입니다…</p>}
         {categories.isError && (
