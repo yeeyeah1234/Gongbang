@@ -26,6 +26,7 @@ public class OAuthLoginHandlers
         implements AuthenticationSuccessHandler, AuthenticationFailureHandler {
 
     private final OAuthService oAuthService;
+    private final OAuthLinkFlow linkFlow;
 
     @Value("${app.front-base-url:http://localhost:5173}")
     private String frontBaseUrl;
@@ -35,6 +36,16 @@ public class OAuthLoginHandlers
             HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
         OAuth2AuthenticationToken token = (OAuth2AuthenticationToken) authentication;
+        String linkResult =
+                linkFlow.complete(
+                        request,
+                        token.getAuthorizedClientRegistrationId(),
+                        token.getPrincipal().getAttributes());
+        if (linkResult != null) {
+            clearSession(request);
+            response.sendRedirect(frontBaseUrl + "/mypage/settings?tab=social&link=" + linkResult);
+            return;
+        }
         String query =
                 oAuthService.handleProviderLogin(
                         token.getAuthorizedClientRegistrationId(),
@@ -51,8 +62,13 @@ public class OAuthLoginHandlers
             throws IOException {
         // 사용자가 취소했거나 제공자 오류 (원인 종류만 남긴다)
         log.warn("간편 로그인 실패: {}", exception.getClass().getSimpleName());
+        boolean linking = linkFlow.isLink(request);
         clearSession(request);
-        response.sendRedirect(frontBaseUrl + "/oauth/callback?error=FAILED");
+        response.sendRedirect(
+                frontBaseUrl
+                        + (linking
+                                ? "/mypage/settings?tab=social&link=failed"
+                                : "/oauth/callback?error=FAILED"));
     }
 
     /** 로그인은 JWT로만 유지한다. 소셜 로그인 도중 생긴 세션은 지운다 */

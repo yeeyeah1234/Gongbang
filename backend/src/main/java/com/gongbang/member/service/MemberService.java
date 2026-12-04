@@ -273,6 +273,31 @@ public class MemberService {
                 : memberRepository.findByKakaoId(providerId);
     }
 
+    @Transactional
+    public void linkSocial(Long memberId, LoginType provider, String providerId) {
+        if (provider == LoginType.EMAIL
+                || providerId == null
+                || providerId.isBlank()
+                || providerId.length() > 50) throw new BusinessException(ErrorCode.INVALID_INPUT);
+        var member =
+                memberRepository
+                        .findForRoleUpdate(memberId)
+                        .filter(m -> m.isActive() && !m.isSuspended())
+                        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        String current = provider == LoginType.GOOGLE ? member.getGoogleId() : member.getKakaoId();
+        if (current != null && !current.equals(providerId))
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "이미 다른 계정이 연결되어 있어요");
+        var owner = findBySocialId(provider, providerId);
+        if (owner.isPresent() && !owner.get().getId().equals(memberId))
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "다른 회원에게 연결된 계정입니다");
+        member.linkSocial(provider, providerId);
+        try {
+            memberRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "이미 연결된 계정입니다");
+        }
+    }
+
     /** AUTH-10 ⑤: 추가 정보(필수 약관 + 닉네임 + 관심 분야)를 받아 가입 */
     @Transactional
     public Member createSocialMember(

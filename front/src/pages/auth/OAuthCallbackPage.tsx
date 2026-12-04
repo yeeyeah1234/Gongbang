@@ -9,7 +9,7 @@ import {
   takeOAuthRedirect,
   type OAuthProvider,
 } from '../../features/auth/oauth'
-import { safeRedirect } from '../../features/auth/redirect'
+import { safeRedirect, loginPathWithRedirect } from '../../features/auth/redirect'
 import { loadLoginMember } from '../../features/auth/session'
 import { useAuthStore } from '../../features/auth/store'
 
@@ -56,7 +56,7 @@ export default function OAuthCallbackPage() {
   let message: string | null = failed
   if (!code) {
     if (errorCode === 'EMAIL_REGISTERED')
-      message = `이미 ${existingLabel}로 가입된 계정이에요. ${existingLabel}로 로그인해 주세요`
+      message = `이미 ${existingLabel}로 가입된 계정이에요. 먼저 ${existingLabel}로 로그인한 뒤, 계정 설정의 소셜 로그인에서 ${label} 계정을 연결해 주세요. 연결 후에는 ${label}로 로그인할 수 있어요.`
     else if (errorCode === 'WITHDRAWN') message = '탈퇴 신청한 계정이에요'
     else message = `${label} 로그인을 완료하지 못했어요. 다시 시도해 주세요`
   }
@@ -74,7 +74,14 @@ export default function OAuthCallbackPage() {
       <p className="rounded-input bg-danger-soft px-4 py-3 text-small text-danger" role="alert">
         {message}
       </p>
-      <Link to="/login" className="mt-6 block">
+      <Link
+        to={
+          errorCode === 'EMAIL_REGISTERED'
+            ? loginPathWithRedirect('/mypage/settings?tab=social')
+            : '/login'
+        }
+        className="mt-6 block"
+      >
         <Button variant="primary" size="lg" className="w-full">
           {errorCode === 'EMAIL_REGISTERED' ? `${existingLabel}로 로그인` : '로그인 화면으로'}
         </Button>

@@ -31,7 +31,10 @@ public class SecurityConfig {
     private final ObjectMapper objectMapper;
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, OAuthLoginHandlers oAuthLoginHandlers)
+    public SecurityFilterChain filterChain(
+            HttpSecurity http,
+            OAuthLoginHandlers oAuthLoginHandlers,
+            com.gongbang.auth.oauth.OAuthLinkFlow linkFlow)
             throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -45,6 +48,10 @@ public class SecurityConfig {
                 .oauth2Login(
                         oauth ->
                                 oauth.loginPage("/login")
+                                        .authorizationEndpoint(
+                                                endpoint ->
+                                                        endpoint.authorizationRequestResolver(
+                                                                linkFlow))
                                         .successHandler(oAuthLoginHandlers)
                                         .failureHandler(oAuthLoginHandlers))
                 .exceptionHandling(

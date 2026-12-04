@@ -16,6 +16,7 @@ import { isPasswordValid } from '../../features/auth/passwordRules'
 import { useAuthStore } from '../../features/auth/store'
 import { changePassword, withdraw } from '../../features/member/api'
 import { MyPageLayout } from '../../features/member/components/MyPageLayout'
+import { SocialConnections } from '../../features/member/components/SocialConnections'
 import { formatDate } from '../../features/member/constants'
 import { useMyProfile } from '../../features/member/hooks'
 import {
@@ -24,9 +25,10 @@ import {
 } from '../../features/notification/api'
 import type { NotificationSetting, SettingType } from '../../features/notification/types'
 
-type Tab = 'password' | 'notification' | 'withdraw'
+type Tab = 'password' | 'notification' | 'withdraw' | 'social'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'password', label: '비밀번호 변경' },
+  { key: 'social', label: '소셜 로그인' },
   { key: 'notification', label: '알림 수신 설정' },
   { key: 'withdraw', label: '회원 탈퇴' },
 ]
@@ -40,7 +42,7 @@ export default function AccountSettingsPage() {
   return (
     <MyPageLayout breadcrumb="마이페이지 / 계정 설정" title="계정 설정">
       <div
-        className="grid grid-cols-3 gap-2 border-b border-divider sm:flex sm:gap-10"
+        className="grid grid-cols-2 gap-2 border-b border-divider sm:flex sm:flex-wrap sm:gap-10"
         role="tablist"
       >
         {TABS.map((t) => (
@@ -58,7 +60,9 @@ export default function AccountSettingsPage() {
             ].join(' ')}
           >
             <span className="inline-flex flex-col items-center text-small whitespace-nowrap sm:block sm:text-subheading">
-              {t.key === 'withdraw' ? (
+              {t.key === 'social' ? (
+                t.label
+              ) : t.key === 'withdraw' ? (
                 <>
                   회원<span className="hidden sm:inline"> </span>
                   <span className="sm:inline">탈퇴</span>
@@ -79,6 +83,7 @@ export default function AccountSettingsPage() {
         ))}
       </div>
       <div className="mt-6">
+        {tab === 'social' && <SocialConnections />}
         {tab === 'password' && <PasswordTab onToast={toast.show} />}
         {tab === 'notification' && (
           <NotificationSettingsTab
