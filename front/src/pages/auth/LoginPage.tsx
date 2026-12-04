@@ -39,13 +39,24 @@ export default function LoginPage() {
   // ③ 5번 틀리면 추가 인증 (Figma 01-2)
   const [extraRequired, setExtraRequired] = useState(false)
   const [extraToken, setExtraToken] = useState<string | null>(null)
+  const [verificationAttempt, setVerificationAttempt] = useState(0)
   const [locked, setLocked] = useState<string | null>(null)
   const [withdrawnMessage, setWithdrawnMessage] = useState<string | null>(null)
 
   const loginRequired = (location.state as { loginRequired?: boolean } | null)?.loginRequired
 
+  const returnToLogin = () => {
+    setExtraRequired(false)
+    setExtraToken(null)
+    setPassword('')
+    setError(null)
+    setLocked(null)
+    setNotRegistered(false)
+  }
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    if (loading || (extraRequired && extraToken === null)) return
     if (!email.trim() || !password) return
     setLoading(true)
     setError(null)
@@ -65,6 +76,8 @@ export default function LoginPage() {
       const { code, message } = getApiError(e)
       switch (code) {
         case 'LOGIN_FAILED': {
+          setExtraRequired(false)
+          setExtraToken(null)
           setError(message)
           const match = message?.match(/(\d)번\)/)
           setFailCount(match ? Number(match[1]) : failCount + 1)
@@ -78,6 +91,12 @@ export default function LoginPage() {
           setExtraRequired(true)
           setExtraToken(null)
           setError(null)
+          break
+        case 'TOKEN_EXPIRED':
+          setExtraRequired(true)
+          setExtraToken(null)
+          setVerificationAttempt((attempt) => attempt + 1)
+          toast.show('인증 시간이 지났어요. 인증번호를 다시 받아 주세요')
           break
         case 'ACCOUNT_SUSPENDED':
           setError(message ?? '이용 정지된 계정입니다. 정지가 해제된 뒤 로그인해 주세요.')
@@ -113,7 +132,7 @@ export default function LoginPage() {
         <div className="mb-6 rounded-input border border-danger bg-danger-soft px-4 py-3">
           <p className="text-small font-bold text-danger">비밀번호를 5회 이상 잘못 입력했어요</p>
           <p className="mt-1 text-caption text-text-sub">
-            로그인을 5번 실패했어요. 가입한 이메일로 보낸 인증번호를 입력해 주세요
+            가입한 이메일로 인증한 뒤 비밀번호를 다시 입력해 주세요.
           </p>
         </div>
       )}
@@ -135,7 +154,7 @@ export default function LoginPage() {
           placeholder="example@email.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          disabled={extraRequired && extraToken === null}
+          disabled={extraRequired || loading}
         />
         <PasswordInput
           id="login-password"
@@ -157,6 +176,7 @@ export default function LoginPage() {
           <div>
             <p className="mb-2 text-body font-bold text-text">이메일 인증번호</p>
             <EmailCodeField
+              key={verificationAttempt}
               email={email}
               purpose="LOGIN"
               autoSend
@@ -203,7 +223,15 @@ export default function LoginPage() {
       </form>
 
       {extraRequired ? (
-        <div className="mt-6 flex justify-center gap-4 text-small text-text-sub">
+        <div className="mt-6 flex flex-wrap justify-center gap-4 text-small text-text-sub">
+          <button
+            type="button"
+            onClick={returnToLogin}
+            disabled={loading}
+            className="cursor-pointer font-bold text-primary"
+          >
+            로그인 화면으로 돌아가기
+          </button>
           <Link to="/find-email">이메일 찾기</Link>
           <Link to="/find-password">비밀번호 찾기</Link>
         </div>

@@ -85,6 +85,7 @@ export default function SocialSignupPage() {
   }
 
   const submit = async () => {
+    if (!ready || submitting) return
     setSubmitting(true)
     try {
       const res = await oauthSignup({

@@ -107,12 +107,12 @@ public class AuthService {
         }
         if (member.needsExtraVerification()) {
             // ③ 추가 인증번호를 맞혀야 다시 로그인할 수 있다
+            if (request.extraVerificationToken() == null
+                    || request.extraVerificationToken().isBlank()) {
+                throw new BusinessException(ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+            }
             emailVerificationService.requireVerifiedEmail(
-                    request.extraVerificationToken() == null
-                            ? ""
-                            : request.extraVerificationToken(),
-                    VerificationPurpose.LOGIN,
-                    email);
+                    request.extraVerificationToken(), VerificationPurpose.LOGIN, email);
             member.passExtraVerification();
         }
         if (!passwordEncoder.matches(request.password(), member.getPasswordHash())) {
