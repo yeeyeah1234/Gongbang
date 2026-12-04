@@ -4,7 +4,6 @@ import { Button } from '../../components/ui/Button'
 import { Chip } from '../../components/ui/Chip'
 import { useIsLoggedIn } from '../../features/auth/store'
 import { BoardTable } from '../../features/board/components/BoardTable'
-import { CommunityTabs } from '../../features/board/components/CommunityTabs'
 import { PopularPosts } from '../../features/board/components/PopularPosts'
 import { useBoardList } from '../../features/board/hooks'
 import { BOARD_CATEGORIES, BOARD_CATEGORY_LABELS } from '../../features/board/types'
@@ -71,8 +70,7 @@ export default function BoardListPage() {
   return (
     <main className="mx-auto max-w-[1680px] px-4 py-8 md:px-6 md:py-12 lg:px-12 xl:px-[120px]">
       <title>커뮤니티 게시판 | 공방</title>
-      <CommunityTabs />
-      <div className="mt-8 flex items-center justify-between gap-6">
+      <div className="flex items-center justify-between gap-6">
         <h1 className="text-title font-bold text-text">커뮤니티 게시판</h1>
         {!isEmpty && (
           <Button variant="primary" onClick={write}>
