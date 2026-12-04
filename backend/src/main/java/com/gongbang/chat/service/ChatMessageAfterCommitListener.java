@@ -58,6 +58,10 @@ public class ChatMessageAfterCommitListener {
             for (ChatRoomMember crm : participants) {
                 if (crm.getId().getMemberId() != null) {
                     profileIds.add(crm.getId().getMemberId());
+                    if (room != null) {
+                        room.extractDirectPartnerId(crm.getId().getMemberId())
+                                .ifPresent(profileIds::add);
+                    }
                 }
             }
         }
@@ -80,6 +84,10 @@ public class ChatMessageAfterCommitListener {
                 message.getCreatedAt() != null ? message.getCreatedAt() : LocalDateTime.now();
 
         String teamName = resolveTeamName(event.teamId());
+        Set<Long> activeTeamMembers =
+                roomType == ChatRoomType.DIRECT
+                        ? resolveActiveTeamMembers(event.teamId())
+                        : Set.of();
         MemberProfileSummary senderProfile =
                 message.getSenderId() != null ? profiles.get(message.getSenderId()) : null;
         String senderNickname =
@@ -108,7 +116,13 @@ public class ChatMessageAfterCommitListener {
 
             String roomName =
                     resolveRoomNameForParticipant(
-                            roomType, teamName, participants, participantId, profiles);
+                            roomType,
+                            room,
+                            teamName,
+                            participants,
+                            participantId,
+                            profiles,
+                            activeTeamMembers);
             ChatMemberEventPayload memberPayload =
                     new ChatMemberEventPayload(
                             event.teamId(),
@@ -165,22 +179,48 @@ public class ChatMessageAfterCommitListener {
         }
     }
 
+    private Set<Long> resolveActiveTeamMembers(Long teamId) {
+        try {
+            List<Long> ids = teamService.findActiveMemberIds(teamId);
+            return ids != null ? Set.copyOf(ids) : Set.of();
+        } catch (RuntimeException ignored) {
+            return Set.of();
+        }
+    }
+
     private static String resolveRoomNameForParticipant(
             ChatRoomType roomType,
+            ChatRoom room,
             String teamName,
             List<ChatRoomMember> participants,
             Long participantId,
-            Map<Long, MemberProfileSummary> profiles) {
+            Map<Long, MemberProfileSummary> profiles,
+            Set<Long> activeTeamMembers) {
         if (roomType == ChatRoomType.TEAM) {
             return teamName;
         }
-        return participants.stream()
-                .map(crm -> crm.getId().getMemberId())
-                .filter(id -> id != null && !Objects.equals(id, participantId))
-                .findFirst()
-                .map(profiles::get)
-                .map(MemberProfileSummary::nickname)
-                .orElse("1:1 채팅");
+        Long partnerId =
+                participants.stream()
+                        .map(crm -> crm.getId().getMemberId())
+                        .filter(id -> id != null && !Objects.equals(id, participantId))
+                        .findFirst()
+                        .or(
+                                () ->
+                                        room != null
+                                                ? room.extractDirectPartnerId(participantId)
+                                                : java.util.Optional.empty())
+                        .orElse(null);
+        if (partnerId == null) {
+            return "1:1 채팅";
+        }
+        MemberProfileSummary profile = profiles.get(partnerId);
+        if (profile == null) {
+            return activeTeamMembers.contains(partnerId) ? "1:1 채팅" : "탈퇴한 사용자";
+        }
+        String nickname = profile.nickname();
+        return (!activeTeamMembers.contains(partnerId) && !"탈퇴한 사용자".equals(nickname))
+                ? nickname + " (나간 팀원)"
+                : nickname;
     }
 
     private long calculateUnreadCount(Long roomId, Long latestMessageId, ChatRoomMember crm) {

@@ -3,6 +3,7 @@ package com.gongbang.chat.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
@@ -73,23 +74,44 @@ class ChatCommandServiceTest {
     }
 
     @Test
-    @DisplayName("1:1 채팅방이 없으면 정렬된 roomKey로 새로 만들고 두 사람을 참여자로 추가한다")
+    @DisplayName("1:1 채팅방이 없으면 정렬된 roomKey로 새로 만들고 두 사람을 정렬 순서로 참여자에 추가한다")
     void 일대일방_신규생성() {
+        ChatRoom room = ChatRoom.create(10L, ChatRoomType.DIRECT, "D:10:2:5");
+        ReflectionTestUtils.setField(room, "id", 300L);
         given(memberService.findActiveMember(2L)).willReturn(Optional.of(activeMember));
-        given(chatRoomRepository.findByRoomKey("D:10:2:5")).willReturn(Optional.empty());
-        given(chatRoomRepository.save(any(ChatRoom.class)))
-                .willAnswer(
-                        inv -> {
-                            ChatRoom r = inv.getArgument(0);
-                            ReflectionTestUtils.setField(r, "id", 300L);
-                            return r;
-                        });
+        given(chatRoomRepository.findByRoomKey("D:10:2:5"))
+                .willReturn(Optional.empty())
+                .willReturn(Optional.of(room));
+        given(chatRoomRepository.insertIgnore(eq(10L), eq("DIRECT"), eq("D:10:2:5"), any()))
+                .willReturn(1);
 
         DirectChatCreateResponse response = service.openOrCreateDirectRoom(10L, 5L, 2L);
 
         assertThat(response.roomId()).isEqualTo(300L);
         verify(teamMemberService).requireMember(10L, 5L);
         verify(teamMemberService).requireMember(10L, 2L);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(chatRoomMemberRepository);
+        order.verify(chatRoomMemberRepository).insertIgnore(eq(300L), eq(2L), any());
+        order.verify(chatRoomMemberRepository).insertIgnore(eq(300L), eq(5L), any());
+    }
+
+    @Test
+    @DisplayName("동시 1:1 채팅방 생성 경합으로 insertIgnore가 0을 반환해도 기존 방 ID를 돌려준다")
+    void 일대일방_동시생성_경합시_기존방반환() {
+        ChatRoom existingRoom = ChatRoom.create(10L, ChatRoomType.DIRECT, "D:10:2:5");
+        ReflectionTestUtils.setField(existingRoom, "id", 300L);
+        given(memberService.findActiveMember(2L)).willReturn(Optional.of(activeMember));
+        given(chatRoomRepository.findByRoomKey("D:10:2:5"))
+                .willReturn(Optional.empty())
+                .willReturn(Optional.of(existingRoom));
+        given(chatRoomRepository.insertIgnore(eq(10L), eq("DIRECT"), eq("D:10:2:5"), any()))
+                .willReturn(0);
+
+        DirectChatCreateResponse response = service.openOrCreateDirectRoom(10L, 5L, 2L);
+
+        assertThat(response.roomId()).isEqualTo(300L);
+        verify(chatRoomMemberRepository).insertIgnore(eq(300L), eq(2L), any());
+        verify(chatRoomMemberRepository).insertIgnore(eq(300L), eq(5L), any());
     }
 
     @Test
