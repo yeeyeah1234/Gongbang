@@ -106,17 +106,21 @@ public class ChatRealtimeService {
             if (request.content() == null || request.content().isBlank()) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "메시지 내용을 입력해 주세요.");
             }
-            if (request.content().length() > MAX_CONTENT_LENGTH) {
+            if (codePoints(request.content()) > MAX_CONTENT_LENGTH) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "메시지는 2000자까지 보낼 수 있어요.");
             }
         } else if (request.type() == ChatMessageType.IMAGE) {
             if (request.fileId() == null) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "이미지 파일 정보가 없습니다.");
             }
-            if (request.content() != null && request.content().length() > MAX_CONTENT_LENGTH) {
+            if (request.content() != null && codePoints(request.content()) > MAX_CONTENT_LENGTH) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT, "메시지는 2000자까지 보낼 수 있어요.");
             }
         }
+    }
+
+    private static int codePoints(String value) {
+        return value.codePointCount(0, value.length());
     }
 
     private static String normalizeContent(String content) {

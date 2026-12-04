@@ -14,6 +14,7 @@ import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { memberColorIndex } from '../../workspace/onlineMembers'
 import type { ChatMessage, ChatRoom, TeamMember } from '../types'
+import { clampCodePoints } from '../../../lib/textLength'
 
 const MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_CHAT_IMAGE_MIME_TYPES = new Set([
@@ -586,10 +587,9 @@ export function ChatTimeline({
           <textarea
             value={draft}
             readOnly={isSending}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => setDraft(clampCodePoints(event.target.value, 2000))}
             onKeyDown={handleKeyDown}
             rows={1}
-            maxLength={2000}
             placeholder={
               // 1024px 미만 메신저형 화면(onBack 있음)은 한 줄에 들어가는 짧은 문구
               isConnected

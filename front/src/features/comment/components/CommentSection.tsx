@@ -15,6 +15,7 @@ import {
   useUpdateCommentMutation,
 } from '../hooks'
 import type { CommentItem, CommentTargetKind } from '../types'
+import { clampCodePoints, countCodePoints } from '../../../lib/textLength'
 
 const MAX_COMMENT_LENGTH = 500
 
@@ -101,7 +102,8 @@ export function CommentSection({
       return
     }
     const trimmed = newContent.trim()
-    if (!trimmed || trimmed.length > MAX_COMMENT_LENGTH || createMutation.isPending) return
+    if (!trimmed || countCodePoints(trimmed) > MAX_COMMENT_LENGTH || createMutation.isPending)
+      return
 
     createMutation.mutate(
       { content: trimmed, isSecret: newSecret, parentId: null },
@@ -149,7 +151,7 @@ export function CommentSection({
   const handleSubmitReply = () => {
     if (!replyDraft || createMutation.isPending) return
     const trimmed = replyDraft.content.trim()
-    if (!trimmed || trimmed.length > MAX_COMMENT_LENGTH) return
+    if (!trimmed || countCodePoints(trimmed) > MAX_COMMENT_LENGTH) return
 
     createMutation.mutate(
       {
@@ -182,7 +184,7 @@ export function CommentSection({
   const handleSubmitEdit = () => {
     if (!editDraft || updateMutation.isPending) return
     const trimmed = editDraft.content.trim()
-    if (!trimmed || trimmed.length > MAX_COMMENT_LENGTH) return
+    if (!trimmed || countCodePoints(trimmed) > MAX_COMMENT_LENGTH) return
 
     updateMutation.mutate(
       {
@@ -310,9 +312,13 @@ export function CommentSection({
           <div className="mt-3 space-y-3">
             <textarea
               value={editDraft.content}
-              onChange={(event) => setEditDraft({ ...editDraft, content: event.target.value })}
+              onChange={(event) =>
+                setEditDraft({
+                  ...editDraft,
+                  content: clampCodePoints(event.target.value, MAX_COMMENT_LENGTH),
+                })
+              }
               rows={3}
-              maxLength={MAX_COMMENT_LENGTH}
               aria-label="댓글 수정 내용"
               className="w-full resize-none rounded-input border border-line-input bg-surface px-4 py-3 text-body text-text placeholder:text-text-disabled focus:border-2 focus:border-primary focus:outline-none"
             />
@@ -336,7 +342,7 @@ export function CommentSection({
                   <span>{editDraft.parentIsSecret ? '비공개 댓글 (고정)' : '비공개 댓글'}</span>
                 </label>
                 <span className="text-small text-text-sub">
-                  {editDraft.content.length} / {MAX_COMMENT_LENGTH}
+                  {countCodePoints(editDraft.content)} / {MAX_COMMENT_LENGTH}
                 </span>
               </div>
 
@@ -356,7 +362,7 @@ export function CommentSection({
                   className="max-sm:min-h-10"
                   disabled={
                     editDraft.content.trim().length === 0 ||
-                    editDraft.content.length > MAX_COMMENT_LENGTH ||
+                    countCodePoints(editDraft.content) > MAX_COMMENT_LENGTH ||
                     updateMutation.isPending
                   }
                   onClick={handleSubmitEdit}
@@ -393,9 +399,10 @@ export function CommentSection({
           <>
             <textarea
               value={newContent}
-              onChange={(event) => setNewContent(event.target.value)}
+              onChange={(event) =>
+                setNewContent(clampCodePoints(event.target.value, MAX_COMMENT_LENGTH))
+              }
               rows={3}
-              maxLength={MAX_COMMENT_LENGTH}
               placeholder="댓글을 입력해 주세요 (최대 500자)"
               aria-label="댓글 입력"
               className="w-full resize-none rounded-input border border-line-input bg-surface px-4 py-3 text-body text-text placeholder:text-text-disabled focus:border-2 focus:border-primary focus:outline-none"
@@ -413,7 +420,7 @@ export function CommentSection({
                   <span>비공개 댓글</span>
                 </label>
                 <span className="text-small text-text-sub">
-                  {newContent.length} / {MAX_COMMENT_LENGTH}
+                  {countCodePoints(newContent)} / {MAX_COMMENT_LENGTH}
                 </span>
               </div>
 
@@ -422,7 +429,7 @@ export function CommentSection({
                 size="md"
                 disabled={
                   newContent.trim().length === 0 ||
-                  newContent.length > MAX_COMMENT_LENGTH ||
+                  countCodePoints(newContent) > MAX_COMMENT_LENGTH ||
                   createMutation.isPending
                 }
                 onClick={handleSubmitRoot}
@@ -507,10 +514,12 @@ export function CommentSection({
                     <textarea
                       value={replyDraft.content}
                       onChange={(event) =>
-                        setReplyDraft({ ...replyDraft, content: event.target.value })
+                        setReplyDraft({
+                          ...replyDraft,
+                          content: clampCodePoints(event.target.value, MAX_COMMENT_LENGTH),
+                        })
                       }
                       rows={3}
-                      maxLength={MAX_COMMENT_LENGTH}
                       placeholder="답글을 입력해 주세요 (최대 500자)"
                       aria-label="답글 입력"
                       className="w-full resize-none rounded-input border border-line-input bg-surface px-4 py-3 text-body text-text placeholder:text-text-disabled focus:border-2 focus:border-primary focus:outline-none"
@@ -539,7 +548,7 @@ export function CommentSection({
                           </span>
                         </label>
                         <span className="text-small text-text-sub">
-                          {replyDraft.content.length} / {MAX_COMMENT_LENGTH}
+                          {countCodePoints(replyDraft.content)} / {MAX_COMMENT_LENGTH}
                         </span>
                       </div>
 
@@ -559,7 +568,7 @@ export function CommentSection({
                           className="max-sm:min-h-10"
                           disabled={
                             replyDraft.content.trim().length === 0 ||
-                            replyDraft.content.length > MAX_COMMENT_LENGTH ||
+                            countCodePoints(replyDraft.content) > MAX_COMMENT_LENGTH ||
                             createMutation.isPending
                           }
                           onClick={handleSubmitReply}

@@ -18,6 +18,7 @@ import { useFloatingChatStore } from '../floatingStore'
 import { formatRoomTimeLabel, mapChatMessage } from '../format'
 import { useChatMessages, useMarkGlobalRoomReadMutation, useMyChatRooms } from '../hooks'
 import type { ChatMessage, ChatSendPayload, MyChatRoomApiItem } from '../types'
+import { clampCodePoints } from '../../../lib/textLength'
 
 const MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_CHAT_IMAGE_MIME_TYPES = new Set([
@@ -560,12 +561,11 @@ function FloatingRoomView({
             value={draft}
             readOnly={isSending}
             onChange={(event) => {
-              setDraft(event.target.value)
+              setDraft(clampCodePoints(event.target.value, 2000))
               if (composerError) setComposerError(null)
             }}
             onKeyDown={handleKeyDown}
             rows={1}
-            maxLength={2000}
             placeholder={connected ? '메시지를 입력하세요 (Enter: 전송)' : '채팅 서버에 연결 중…'}
             className="max-h-24 min-h-9 flex-1 resize-none rounded-input border border-line-input bg-surface px-3 py-1.5 text-small text-text placeholder:text-text-disabled focus:border-primary focus:outline-none"
           />

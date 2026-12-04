@@ -181,9 +181,13 @@ public class CommentCommandService {
         if (trimmed.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "댓글 내용을 입력해 주세요");
         }
-        if (trimmed.length() > MAX_CONTENT_LENGTH) {
+        if (codePoints(trimmed) > MAX_CONTENT_LENGTH) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "댓글은 500자까지 입력할 수 있어요");
         }
         return trimmed;
+    }
+
+    private static int codePoints(String value) {
+        return value.codePointCount(0, value.length());
     }
 }

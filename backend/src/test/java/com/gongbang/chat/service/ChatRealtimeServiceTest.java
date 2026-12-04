@@ -129,4 +129,39 @@ class ChatRealtimeServiceTest {
                                         new ChatSendRequest(ChatMessageType.IMAGE, null, null)));
         assertThat(noFileEx.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
     }
+
+    @Test
+    @DisplayName("채팅 메시지는 이모지 2000자까지 허용하고 2001자는 400 INVALID_INPUT이 발생한다")
+    void 채팅메시지_이모지_2000자_코드포인트_제한() {
+        ChatRoom room = ChatRoom.create(10L, ChatRoomType.TEAM, "T:10");
+        ReflectionTestUtils.setField(room, "id", 100L);
+        ChatRoomMember sender = ChatRoomMember.create(100L, 1L);
+        given(chatRoomRepository.findById(100L)).willReturn(Optional.of(room));
+        given(chatRoomMemberRepository.findById(new ChatRoomMemberId(100L, 1L)))
+                .willReturn(Optional.of(sender));
+        given(chatMessageRepository.save(any(ChatMessage.class)))
+                .willAnswer(
+                        inv -> {
+                            ChatMessage msg = inv.getArgument(0);
+                            ReflectionTestUtils.setField(msg, "id", 600L);
+                            ReflectionTestUtils.setField(
+                                    msg, "createdAt", LocalDateTime.of(2026, 12, 4, 18, 50));
+                            return msg;
+                        });
+
+        service.sendMessage(
+                100L, 1L, new ChatSendRequest(ChatMessageType.TEXT, "😀".repeat(2000), null));
+        assertThat(sender.getLastReadMessageId()).isEqualTo(600L);
+
+        BusinessException tooLongEx =
+                assertThrows(
+                        BusinessException.class,
+                        () ->
+                                service.sendMessage(
+                                        100L,
+                                        1L,
+                                        new ChatSendRequest(
+                                                ChatMessageType.TEXT, "😀".repeat(2001), null)));
+        assertThat(tooLongEx.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+    }
 }
