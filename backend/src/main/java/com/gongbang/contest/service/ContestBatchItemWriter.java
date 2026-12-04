@@ -9,6 +9,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +31,8 @@ class ContestBatchItemWriter {
     private final ContestRepository contestRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    // READ_COMMITTED: REPEATABLE READ에서 없는 행 FOR UPDATE 시 간격 잠금(gap lock)으로 교착이 나는 것을 막는다 (#246)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     Outcome upsertOne(ContestBatchItem item, Category category) {
         Optional<Contest> existing = contestRepository.findBySourceUrlForUpdate(item.sourceUrl());
         if (existing.isEmpty()) {
