@@ -21,6 +21,33 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class EmailDispatcherTest {
+    @Test
+    @SuppressWarnings("unchecked")
+    void 예약후_동의를_철회하면_SMTP를_호출하지_않는다() {
+        var outbox = mock(EmailOutboxRepository.class);
+        var consent = mock(com.gongbang.member.service.MarketingConsentService.class);
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        var composer = mock(EmailMessageComposer.class);
+        var mail =
+                new EmailOutbox(
+                        1L,
+                        "test@example.test",
+                        NewContestDigestService.MAIL_TYPE,
+                        false,
+                        com.gongbang.notification.domain.SendMode.DAILY_9AM,
+                        null,
+                        "신규 공모전",
+                        "내용",
+                        java.time.LocalDateTime.now().minusMinutes(1));
+        when(outbox.findTop100ByStatusAndScheduledAtLessThanEqualOrderByScheduledAtAsc(
+                        any(), any()))
+                .thenReturn(java.util.List.of(mail));
+        new EmailDispatcher(outbox, mock(NotificationRepository.class), provider, composer, consent)
+                .dispatchPending();
+        assertThat(mail.getStatus()).isEqualTo(EmailOutbox.Status.CANCELED);
+        org.mockito.Mockito.verifyNoInteractions(provider, composer);
+    }
+
     @SuppressWarnings("unchecked")
     private EmailDispatcher dispatcher(JavaMailSender sender, EmailMessageComposer composer) {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
@@ -30,7 +57,8 @@ class EmailDispatcherTest {
                         mock(EmailOutboxRepository.class),
                         mock(NotificationRepository.class),
                         provider,
-                        composer);
+                        composer,
+                        mock(com.gongbang.member.service.MarketingConsentService.class));
         ReflectionTestUtils.setField(dispatcher, "mailHost", "localhost");
         ReflectionTestUtils.setField(dispatcher, "smtpAuth", false);
         return dispatcher;

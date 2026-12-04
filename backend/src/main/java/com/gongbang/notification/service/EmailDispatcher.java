@@ -32,6 +32,7 @@ public class EmailDispatcher {
     private final NotificationRepository notificationRepository;
     private final ObjectProvider<JavaMailSender> mailSender;
     private final EmailMessageComposer messageComposer;
+    private final com.gongbang.member.service.MarketingConsentService marketingConsent;
 
     @Value("${spring.mail.host:}")
     private String mailHost;
@@ -59,6 +60,11 @@ public class EmailDispatcher {
         for (EmailOutbox mail :
                 outboxRepository.findTop100ByStatusAndScheduledAtLessThanEqualOrderByScheduledAtAsc(
                         EmailOutbox.Status.PENDING, now)) {
+            if (NewContestDigestService.MAIL_TYPE.equals(mail.getMailType())
+                    && marketingConsent.recipient(mail.getReceiverId()) == null) {
+                mail.cancel();
+                continue;
+            }
             // ② 묶음 메일은 그 전에 사이트에서 읽었으면 뺀다
             if (mail.getSendMode() == SendMode.HOURLY_DIGEST && mail.getNotificationId() != null) {
                 boolean read =
@@ -76,6 +82,10 @@ public class EmailDispatcher {
                         outboxRepository.countByReceiverIdAndSecurityFalseAndSentAtAfter(
                                 mail.getReceiverId(), LocalDate.now().atStartOfDay());
                 if (sentToday >= DAILY_LIMIT) {
+                    if (NewContestDigestService.MAIL_TYPE.equals(mail.getMailType())) {
+                        mail.cancel();
+                        continue;
+                    }
                     mail.postpone(
                             LocalDateTime.of(LocalDate.now().plusDays(1), LocalTime.of(8, 0)));
                     continue;
