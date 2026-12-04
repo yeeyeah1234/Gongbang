@@ -20,10 +20,12 @@ const PAGE_CLASS = 'mx-auto max-w-[1680px] px-4 py-8 md:px-6 md:py-12 lg:px-12 x
 // 서버도 작성자인지 다시 확인한다 (403 NOT_BOARD_POST_AUTHOR).
 export default function BoardEditPage() {
   const boardPostId = Number(useParams().boardPostId)
+  // 정수가 아닌 주소(/1.5 등)는 조회하지 않으므로 바로 「없는 글」로 보여 준다
+  const isValidId = Number.isInteger(boardPostId) && boardPostId > 0
   const { data: post, isPending, isError, error } = useBoardDetail(boardPostId)
 
-  if (isError || !(boardPostId > 0)) {
-    const notFound = getApiError(error).code === 'BOARD_POST_NOT_FOUND' || !(boardPostId > 0)
+  if (isError || !isValidId) {
+    const notFound = getApiError(error).code === 'BOARD_POST_NOT_FOUND' || !isValidId
     return (
       <Blocked
         message={

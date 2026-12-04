@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { Chip } from '../../components/ui/Chip'
 import { useIsLoggedIn } from '../../features/auth/store'
@@ -43,6 +43,8 @@ export default function BoardListPage() {
 
   const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.size)) : 1
   const isEmpty = data !== undefined && data.totalCount === 0
+  // 주소의 ?page=가 마지막 페이지를 넘으면 빈 표 대신 마지막 페이지로 옮긴다
+  const isPastLastPage = data !== undefined && data.totalCount > 0 && page >= totalPages
 
   // 기본값(전체·최신순·첫 페이지)은 주소에 적지 않는다
   const move = (next: { category?: BoardCategory | null; sort?: BoardSort; page?: number }) => {
@@ -55,6 +57,10 @@ export default function BoardListPage() {
     if (nextPage > 0) params.page = String(nextPage + 1)
     setSearchParams(params)
   }
+
+  const lastPageParams = new URLSearchParams(searchParams)
+  if (totalPages > 1) lastPageParams.set('page', String(totalPages))
+  else lastPageParams.delete('page')
 
   // ⑥: 회원은 작성 화면으로, 비회원은 「로그인이 필요해요」 모달
   const write = () => {
@@ -136,6 +142,8 @@ export default function BoardListPage() {
               글쓰기
             </Button>
           </div>
+        ) : isPastLastPage ? (
+          <Navigate to={{ search: lastPageParams.toString() }} replace />
         ) : (
           data && (
             <>

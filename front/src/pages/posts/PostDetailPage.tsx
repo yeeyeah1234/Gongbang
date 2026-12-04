@@ -33,6 +33,8 @@ function formatDateTime(dateTime: string) {
 // PST-005 모집글 상세 / Figma 03-1~03-7. 비회원도 본다 (PST-001 ⑤).
 export default function PostDetailPage() {
   const postId = Number(useParams().postId)
+  // 정수가 아닌 주소(/1.5 등)는 조회하지 않으므로 바로 「없는 글」로 보여 준다
+  const isValidId = Number.isInteger(postId) && postId > 0
   const { data: post, isPending, isError, error, refetch } = usePostDetail(postId)
   const toast = useTimedToast()
   const location = useLocation()
@@ -47,9 +49,9 @@ export default function PostDetailPage() {
     navigate(location.pathname, { replace: true, state: null })
   }, [notice, show, navigate, location.pathname])
 
-  if (isError || !Number.isInteger(postId) || postId <= 0) {
+  if (isError || !isValidId) {
     // PST-004 ⑤ 삭제되었거나 없는 글
-    const notFound = getApiError(error).code === 'POST_NOT_FOUND' || !(postId > 0)
+    const notFound = getApiError(error).code === 'POST_NOT_FOUND' || !isValidId
     return (
       <main className={`${PAGE_CLASS} flex flex-col items-center gap-6 py-32 text-center md:py-32`}>
         <title>모집글 | 공방</title>
