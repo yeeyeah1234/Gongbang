@@ -7,6 +7,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface EmailOutboxRepository extends JpaRepository<EmailOutbox, Long> {
 
+    @org.springframework.data.jpa.repository.Query(
+            value =
+                    "select id from email_outbox where receiver_id = :receiverId and mail_type = 'NEW_CONTEST_DIGEST' and scheduled_at = :at for update",
+            nativeQuery = true)
+    List<Long> findDigestForUpdate(
+            @org.springframework.data.repository.query.Param("receiverId") Long receiverId,
+            @org.springframework.data.repository.query.Param("at") LocalDateTime at);
+
     List<EmailOutbox> findTop100ByStatusAndScheduledAtLessThanEqualOrderByScheduledAtAsc(
             EmailOutbox.Status status, LocalDateTime now);
 
