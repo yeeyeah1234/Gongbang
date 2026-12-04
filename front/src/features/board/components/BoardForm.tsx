@@ -105,7 +105,7 @@ export function BoardForm({
           maxLength={TITLE_MAX}
           placeholder="제목을 적어 주세요"
           errorText={errors.title}
-          onChange={(event) => onChange({ title: event.target.value })}
+          onChange={(event) => onChange({ title: event.target.value.trimStart() })}
           className="pr-20"
         />
         <span className="pointer-events-none absolute top-8 right-4 flex h-14 items-center text-small text-text-sub">
@@ -125,7 +125,7 @@ export function BoardForm({
             placeholder="나누고 싶은 이야기를 적어 주세요"
             aria-invalid={errors.content ? true : undefined}
             aria-describedby="board-content-count"
-            onChange={(event) => onChange({ content: event.target.value })}
+            onChange={(event) => onChange({ content: event.target.value.trimStart() })}
             className={[
               'block h-72 w-full resize-y rounded-input bg-surface px-4 pt-4 pb-10 text-body text-text placeholder:text-text-disabled focus:outline-none',
               errors.content
