@@ -25,6 +25,16 @@ public class CommentModerationService {
             Long id, Long postId, Long authorId, String content, LocalDateTime deletedAt) {}
 
     @Transactional(readOnly = true)
+    public boolean isAuthorDeleted(Long actor, Long id) {
+        access.requireAdmin(actor);
+        var comment =
+                repository
+                        .findById(id)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        return comment.isDeleted() && Boolean.FALSE.equals(comment.getHiddenByAdmin());
+    }
+
+    @Transactional(readOnly = true)
     public Long reportAuthor(Long id) {
         return repository
                 .findById(id)
@@ -69,11 +79,52 @@ public class CommentModerationService {
                 .toList();
     }
 
+    public record ManagedItem(
+            Long id,
+            Long authorId,
+            String content,
+            LocalDateTime deletedAt,
+            boolean restorable,
+            Boolean hiddenByAdmin) {}
+
+    @Transactional(readOnly = true)
+    public List<ManagedItem> managedList(Long actor, Long id, boolean board) {
+        access.requireAdmin(actor);
+        var rows =
+                board
+                        ? repository.findByBoardPostIdOrderByCreatedAtAscIdAsc(id)
+                        : repository.findByPostIdOrderByIdAsc(id);
+        return rows.stream()
+                .map(
+                        c ->
+                                new ManagedItem(
+                                        c.getId(),
+                                        c.getAuthorId(),
+                                        c.getDeletedAt() == null || c.isHiddenByAdmin()
+                                                ? c.getContent()
+                                                : c.getHiddenByAdmin() == null
+                                                        ? "삭제·숨김 사유를 확인할 수 없는 댓글입니다."
+                                                        : "작성자가 삭제한 댓글입니다.",
+                                        c.getDeletedAt(),
+                                        c.isHiddenByAdmin(),
+                                        c.getHiddenByAdmin()))
+                .toList();
+    }
+
     /** 신고 간 숨김·복원을 대상 행 기준으로 직렬화한다. 호출자 트랜잭션에서 유지한다. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void lockForModeration(Long actor, Long id) {
         access.requireAdmin(actor);
         em.find(Comment.class, id, LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    @Transactional
+    public void restoreDirect(Long actor, Long id, LocalDateTime expectedHiddenAt) {
+        access.requireAdmin(actor);
+        var target = em.find(Comment.class, id, LockModeType.PESSIMISTIC_WRITE);
+        if (target == null) throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        if (!target.isHiddenByAdmin()) throw new BusinessException(ErrorCode.INVALID_INPUT);
+        restoreHidden(actor, id, expectedHiddenAt);
     }
 
     @Transactional

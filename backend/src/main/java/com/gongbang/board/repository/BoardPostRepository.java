@@ -16,6 +16,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface BoardPostRepository extends JpaRepository<BoardPost, Long> {
+    Page<BoardPost> findByTitleContainingIgnoreCase(String keyword, Pageable pageable);
+
     @Query(
             value =
                     """

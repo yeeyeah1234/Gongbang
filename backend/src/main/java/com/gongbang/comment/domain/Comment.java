@@ -47,6 +47,13 @@ public class Comment {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Column(name = "hidden_by_admin")
+    private Boolean hiddenByAdmin = false;
+
+    public boolean isHiddenByAdmin() {
+        return Boolean.TRUE.equals(hiddenByAdmin);
+    }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -110,6 +117,7 @@ public class Comment {
     }
 
     public void delete(LocalDateTime now) {
+        this.hiddenByAdmin = false;
         this.deletedAt = now;
         this.updatedAt = now;
     }
@@ -117,6 +125,7 @@ public class Comment {
     /** 관리자 댓글 숨김 처리(ADM-03/04) 호환용. */
     public void hide(LocalDateTime now) {
         delete(now);
+        this.hiddenByAdmin = true;
     }
 
     /** 관리자 신고·숨김 목록 표시 호환용. */
@@ -136,7 +145,8 @@ public class Comment {
     }
 
     public void restoreModeratedContent(java.time.LocalDateTime expectedHiddenAt) {
-        if (deletedAt == null
+        if (Boolean.FALSE.equals(hiddenByAdmin)
+                || deletedAt == null
                 || expectedHiddenAt == null
                 || !deletedAt
                         .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
@@ -146,5 +156,6 @@ public class Comment {
             throw new com.gongbang.global.error.exception.BusinessException(
                     com.gongbang.global.error.ErrorCode.INVALID_INPUT, "삭제 상태가 변경되어 자동 복원할 수 없어요");
         deletedAt = null;
+        hiddenByAdmin = false;
     }
 }

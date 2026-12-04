@@ -11,6 +11,7 @@ import AdminNoticeManagementPage from '../admin/AdminNoticeManagementPage'
 import AdminReportManagementPage from '../admin/AdminReportManagementPage'
 import AdminMemberManagementPage from '../admin/AdminMemberManagementPage'
 import AdminPostManagementPage from '../admin/AdminPostManagementPage'
+import AdminOperationsPage from '../admin/AdminOperationsPage'
 import AdminContestManagementPage from '../admin/AdminContestManagementPage'
 import { operationFixtures } from './adminOperationFixtures'
 
@@ -205,6 +206,8 @@ export default function AdminPreviewPage() {
           <AdminMemberManagementPage />
         ) : tab === 'posts' ? (
           <AdminPostManagementPage />
+        ) : tab === 'board-posts' ? (
+          <AdminOperationsPage kind="board-posts" />
         ) : tab === 'contests' ? (
           <AdminContestManagementPage />
         ) : tab === 'permissions' ? (

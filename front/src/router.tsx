@@ -44,6 +44,7 @@ import AdminNoticeManagementPage from './pages/admin/AdminNoticeManagementPage'
 import AdminReportManagementPage from './pages/admin/AdminReportManagementPage'
 import AdminMemberManagementPage from './pages/admin/AdminMemberManagementPage'
 import AdminPostManagementPage from './pages/admin/AdminPostManagementPage'
+import AdminOperationsPage from './pages/admin/AdminOperationsPage'
 import AdminContestManagementPage from './pages/admin/AdminContestManagementPage'
 
 // 개발 서버에서만 쓰는 화면. 배포 빌드에서는 import.meta.env.DEV가 false라 import 자체가 빠진다
@@ -308,6 +309,7 @@ export const router = createBrowserRouter([
           { path: 'reports', element: <AdminReportManagementPage /> },
           { path: 'members', element: <AdminMemberManagementPage /> },
           { path: 'posts', element: <AdminPostManagementPage /> },
+          { path: 'board-posts', element: <AdminOperationsPage kind="board-posts" /> },
           { path: 'contests', element: <AdminContestManagementPage /> },
           { path: 'activity-logs', element: <AdminActivityPage /> },
           { path: 'permissions', element: <AdminMembersPage /> },
