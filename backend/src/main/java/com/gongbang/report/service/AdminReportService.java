@@ -278,7 +278,16 @@ public class AdminReportService {
         if (!Set.of("HIDE_POST", "HIDE_BOARD_POST", "HIDE_COMMENT", "DISMISS")
                 .contains(r.getAction()))
             throw new BusinessException(ErrorCode.INVALID_INPUT, "계정 제재는 회원 관리에서 별도로 해제해 주세요");
-        if (r.getAppliedHiddenAt() != null) {
+        // 직접 복원 이후 작성자가 삭제한 콘텐츠는 그대로 두고 신고 처리만 취소한다.
+        boolean authorDeleted =
+                switch (r.getAction()) {
+                    case "HIDE_BOARD_POST" -> boardPosts.isAuthorDeleted(actor, r.getTargetId());
+                    case "HIDE_COMMENT" -> comments.isAuthorDeleted(actor, r.getTargetId());
+                    default -> false;
+                };
+        if (!authorDeleted
+                && r.getAppliedHiddenAt() != null
+                && target(actor, r).deletedAt() != null) {
             var q = QReport.report;
             var others =
                     new JPAQueryFactory(em)
@@ -303,7 +312,8 @@ public class AdminReportService {
                         comments.restoreHidden(actor, r.getTargetId(), r.getAppliedHiddenAt());
                 default -> {}
             }
-        } else if (r.getAction().startsWith("HIDE_")
+        } else if (!authorDeleted
+                && r.getAction().startsWith("HIDE_")
                 && !r.isHideProvenanceKnown()
                 && target(actor, r).deletedAt() != null) {
             throw new BusinessException(

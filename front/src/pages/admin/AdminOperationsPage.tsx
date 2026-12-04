@@ -23,6 +23,7 @@ const titles: Record<Kind, string> = {
   members: '회원 관리',
   reports: '신고 처리',
   posts: '모집글·댓글 관리',
+  'board-posts': '커뮤니티·댓글 관리',
   contests: '공모전 관리',
 }
 const labels: Record<string, string> = {
@@ -55,6 +56,7 @@ const descriptions: Record<Kind, string> = {
   members: '회원 상태와 로그인 잠금을 확인하고 필요한 운영 조치를 적용합니다.',
   reports: '접수된 신고와 대상 내용을 확인한 뒤 처리 결과와 사유를 기록합니다.',
   posts: '신고된 모집글과 댓글을 확인하고 공개 여부를 관리합니다.',
+  'board-posts': '커뮤니티 게시글과 댓글을 확인하고 공개 여부를 관리합니다.',
   contests: '공모전 정보와 카테고리를 관리하고, 마감일 변경의 영향을 확인합니다.',
 }
 const listTitles: Record<Kind, string> = {
@@ -62,6 +64,7 @@ const listTitles: Record<Kind, string> = {
   members: '회원 검색 · 목록',
   reports: '신고 접수 목록',
   posts: '모집글 · 댓글 목록',
+  'board-posts': '커뮤니티 게시글 · 댓글 목록',
   contests: '공모전 목록',
 }
 function errorText(error: unknown) {
@@ -229,7 +232,9 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                 ? '공지 등록 시 전체 회원 사이트 알림'
                 : kind === 'members'
                   ? '로그인 잠금과 계정 제재는 별도 관리'
-                  : '마감일 변경 시 연결 팀 일정 재계산'}
+                  : kind === 'board-posts'
+                    ? '게시글·댓글 숨김 및 숨긴 댓글 복원'
+                    : '마감일 변경 시 연결 팀 일정 재계산'}
         </p>
       </div>
       {feedback && (
@@ -367,7 +372,11 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                       </span>
                       {(item.deletedAt || item.status) && (
                         <span className="h-fit shrink-0 rounded-full border border-line-strong px-2 py-1 text-caption text-text-sub">
-                          {item.deletedAt ? '숨김' : (labels[item.status ?? ''] ?? '')}
+                          {item.deletedAt
+                            ? kind === 'board-posts'
+                              ? deletionLabel(item)
+                              : '숨김'
+                            : (labels[item.status ?? ''] ?? '')}
                         </span>
                       )}
                     </div>
@@ -437,6 +446,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                 {kind === 'members' && <MemberDetail key={selected.id} item={selected} act={act} />}
                 {kind === 'reports' && <ReportDetail key={selected.id} item={selected} act={act} />}
                 {kind === 'posts' && <PostDetail item={selected} act={act} />}
+                {kind === 'board-posts' && <PostDetail item={selected} act={act} board />}
                 {kind === 'contests' && (
                   <ContestForm
                     key={`${selected.id}-${selected.endDate}-${selected.categoryId}`}
@@ -897,10 +907,27 @@ function ReportDetail({ item, act }: { item: AdminItem; act: Act }) {
     </>
   )
 }
-function PostDetail({ item, act }: { item: AdminItem; act: Act }) {
+function deletionLabel(item: AdminItem) {
+  return item.hiddenByAdmin === true
+    ? '관리자 숨김'
+    : item.hiddenByAdmin === false
+      ? '작성자 삭제'
+      : '삭제·숨김 (사유 미확인)'
+}
+function PostDetail({ item, act, board = false }: { item: AdminItem; act: Act; board?: boolean }) {
+  const resource = board ? 'board-posts' : 'posts'
+  const canRestore = board && !!item.deletedAt && item.hiddenByAdmin === true
+  const media = useQuery({
+    queryKey: ['admin', 'board-posts', item.id, 'media'],
+    queryFn: () =>
+      readAdmin<{ linkUrl: string | null; images: { imageId: number; url: string }[] }>(
+        `board-posts/${item.id}/media`,
+      ),
+    enabled: board,
+  })
   const comments = useQuery({
-    queryKey: ['admin', 'post-comments', item.id],
-    queryFn: () => readAdmin<AdminItem[]>(`posts/${item.id}/comments`),
+    queryKey: ['admin', resource, 'comments', item.id],
+    queryFn: () => readAdmin<AdminItem[]>(`${resource}/${item.id}/comments`),
   })
   return (
     <>
@@ -910,21 +937,60 @@ function PostDetail({ item, act }: { item: AdminItem; act: Act }) {
           작성자 #{item.authorId} · {labels[item.status ?? '']}
         </p>
         <p className="my-6 break-words whitespace-pre-wrap">{item.content}</p>
+        {board && media.isPending && <p>이미지·링크를 불러오는 중…</p>}
+        {board && media.isError && <p role="alert">{errorText(media.error)}</p>}
+        {board && media.data && (
+          <div className="space-y-4">
+            {media.data.linkUrl && /^https?:\/\//i.test(media.data.linkUrl) && (
+              <a
+                className="text-primary underline"
+                href={media.data.linkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                결과물 링크 열기
+              </a>
+            )}
+            {media.data.images
+              .filter((image) => /^(https?:\/\/|\/[^/])/i.test(image.url))
+              .map((image) => (
+                <img
+                  key={image.imageId}
+                  src={image.url}
+                  alt="게시글 첨부 이미지"
+                  className="max-h-96 max-w-full object-contain"
+                />
+              ))}
+          </div>
+        )}
         <p className="mb-4 text-small text-text-sub">
-          강제 숨김 시 모집을 종료하고 지원자 전원에게 알립니다. 팀과 워크스페이스는 유지됩니다.
+          {board
+            ? '숨긴 게시글은 커뮤니티 목록과 상세 화면에 표시되지 않습니다.'
+            : '강제 숨김 시 모집을 종료하고 지원자 전원에게 알립니다. 팀과 워크스페이스는 유지됩니다.'}
         </p>
         <Button
           variant="danger"
-          disabled={!!item.deletedAt}
+          disabled={!!item.deletedAt && !canRestore}
           onClick={() =>
             act({
-              label: '모집글 강제 숨김 및 지원자 알림',
-              path: `posts/${item.id}/hide`,
+              label: canRestore
+                ? '커뮤니티 게시글 복원'
+                : board
+                  ? '커뮤니티 게시글 숨김'
+                  : '모집글 강제 숨김 및 지원자 알림',
+              path: `${resource}/${item.id}/${canRestore ? 'restore' : 'hide'}`,
+              body: canRestore ? { expectedHiddenAt: item.deletedAt } : undefined,
               method: 'post',
             })
           }
         >
-          {item.deletedAt ? '숨김 처리됨' : '강제 숨김'}
+          {canRestore
+            ? '게시글 복원'
+            : item.deletedAt
+              ? board
+                ? deletionLabel(item)
+                : '숨김 처리됨'
+              : '강제 숨김'}
         </Button>
       </div>
       <div className={panel}>
@@ -942,13 +1008,19 @@ function PostDetail({ item, act }: { item: AdminItem; act: Act }) {
             <Button
               className="mt-3"
               size="sm"
-              disabled={!!c.deletedAt}
-              variant="danger"
+              disabled={!!c.deletedAt && !c.restorable}
+              variant={c.restorable ? 'outline' : 'danger'}
               onClick={() =>
-                act({ label: `댓글 #${c.id} 숨김`, path: `comments/${c.id}/hide`, method: 'post' })
+                act({
+                  label: `댓글 #${c.id} ${c.restorable ? '복원' : '숨김'}`,
+                  targetLabel: `댓글 #${c.id}`,
+                  path: `comments/${c.id}/${c.restorable ? 'restore' : 'hide'}`,
+                  method: 'post',
+                  body: c.restorable ? { expectedHiddenAt: c.deletedAt } : undefined,
+                })
               }
             >
-              댓글 숨김
+              {c.restorable ? '댓글 복원' : c.deletedAt ? deletionLabel(c) : '댓글 숨김'}
             </Button>
           </div>
         ))}

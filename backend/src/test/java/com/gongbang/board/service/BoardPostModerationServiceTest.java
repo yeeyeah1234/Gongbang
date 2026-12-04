@@ -19,7 +19,8 @@ class BoardPostModerationServiceTest {
             new BoardPostModerationService(
                     org.mockito.Mockito.mock(com.gongbang.admin.service.AdminActivityWriter.class),
                     repository,
-                    access);
+                    access,
+                    mock(BoardPostImageService.class));
 
     @Test
     void 삭제된_글도_관리자가_조회하고_중복숨김은_삭제시각을_유지한다() {
@@ -48,6 +49,26 @@ class BoardPostModerationServiceTest {
         doThrow(new BusinessException(ErrorCode.NOT_ADMIN)).when(access).requireAdmin(1L);
         assertThatThrownBy(() -> service.target(1L, 8L)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.hide(1L, 8L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.list(1L, "", 0)).isInstanceOf(BusinessException.class);
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void invalidListParametersAreRejectedBeforeQuery() {
+        assertThatThrownBy(() -> service.list(1L, "", -1)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.list(1L, "x".repeat(101), 0))
+                .isInstanceOf(BusinessException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void authorDeletedPostCannotBeRestored() {
+        var post = BoardPost.of(2L, BoardCategory.SHOWCASE, null, "title", "body", null);
+        var time = LocalDateTime.of(2026, 12, 4, 10, 0);
+        post.delete(time);
+        when(repository.findByIdForUpdate(8L)).thenReturn(Optional.of(post));
+        assertThatThrownBy(() -> service.restoreDirect(1L, 8L, time))
+                .isInstanceOf(BusinessException.class);
+        assertThat(post.isDeleted()).isTrue();
     }
 }
