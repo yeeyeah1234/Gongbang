@@ -3,7 +3,6 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import { useIsLoggedIn } from '../../features/auth/store'
 import { useContestDetail } from '../../features/contest/hooks'
-import { CommunityTabs } from '../../features/board/components/CommunityTabs'
 import { LoginRequiredModal } from '../../features/post/components/LoginRequiredModal'
 import { PostPagination } from '../../features/post/components/PostPagination'
 import { PostTable } from '../../features/post/components/PostTable'
@@ -47,7 +46,7 @@ function ContestFilter({ contestId }: { contestId: number }) {
   )
 }
 
-// PST-001 커뮤니티 모집글 목록 / Figma WF-01. 비회원도 본다 (⑤).
+// PST-001 팀원 모집글 목록 / Figma WF-01. 비회원도 본다 (⑤).
 export default function PostListPage() {
   const navigate = useNavigate()
   const isLoggedIn = useIsLoggedIn()
@@ -83,10 +82,8 @@ export default function PostListPage() {
 
   return (
     <main className="mx-auto max-w-[1680px] px-4 py-8 md:px-6 md:py-12 lg:px-12 xl:px-[120px]">
-      <title>커뮤니티 | 공방</title>
-      {/* ① 위쪽 탭으로 커뮤니티 게시판(BRD-001)과 오간다 */}
-      <CommunityTabs />
-      <div className="mt-8 flex items-center justify-between gap-6">
+      <title>팀원 모집 | 공방</title>
+      <div className="flex items-center justify-between gap-6">
         <h1 className="text-title font-bold text-text">팀원 모집</h1>
         {/* 빈 화면에서는 안내 아래 버튼 하나만 둔다 (한 화면에 Primary 하나) */}
         {!isEmpty && (

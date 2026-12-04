@@ -223,7 +223,7 @@ export const router = createBrowserRouter([
           { path: '/', element: <HomePage /> },
           { path: '/contests/:contestId', element: <ContestDetailPage /> },
           { path: '/search', element: <SearchPage /> },
-          // PST-001 커뮤니티 모집글 목록 (비회원도 본다)
+          // PST-001 팀원 모집글 목록 (비회원도 본다)
           { path: '/posts', element: <PostListPage /> },
           // PST-005 모집글 상세 (비회원도 본다. /posts/new는 아래 로그인 그룹이 먼저 받는다)
           { path: '/posts/:postId', element: <PostDetailPage /> },
