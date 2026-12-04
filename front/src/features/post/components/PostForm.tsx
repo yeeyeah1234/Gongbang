@@ -62,7 +62,7 @@ export function PostForm({
           maxLength={TITLE_MAX}
           placeholder="팀원 모집 목적을 적어 주세요"
           errorText={errors.title}
-          onChange={(event) => onChange({ title: event.target.value })}
+          onChange={(event) => onChange({ title: event.target.value.trimStart() })}
           className="pr-20"
         />
       </Counted>
@@ -114,7 +114,7 @@ export function PostForm({
             placeholder="필요한 역할, 경험, 작업 방식 등 모집 내용을 적어 주세요"
             aria-invalid={errors.content ? true : undefined}
             aria-describedby="post-content-count"
-            onChange={(event) => onChange({ content: event.target.value })}
+            onChange={(event) => onChange({ content: event.target.value.trimStart() })}
             className={[
               'block h-60 w-full resize-y rounded-input bg-surface px-4 pt-4 pb-10 text-body text-text placeholder:text-text-disabled focus:outline-none',
               errors.content
