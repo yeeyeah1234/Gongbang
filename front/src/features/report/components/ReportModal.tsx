@@ -3,6 +3,7 @@ import { getErrorMessage } from '../../../api/errors'
 import { ChevronDownIcon, CloseIcon } from '../../../components/icons/Icons'
 import { useCreateReportMutation } from '../hooks'
 import { REPORT_REASON_OPTIONS, type ReportReasonCode, type ReportTargetType } from '../types'
+import { clampCodePoints, countCodePoints } from '../../../lib/textLength'
 
 interface ReportModalProps {
   open: boolean
@@ -213,15 +214,14 @@ export function ReportModal({
               id="report-member-detail"
               aria-label="신고 상세 내용"
               rows={3}
-              maxLength={500}
               disabled={reportMutation.isPending}
               placeholder="신고 사항을 구체적으로 입력해 주세요 (선택)"
               value={detail}
-              onChange={(event) => setDetail(event.target.value)}
+              onChange={(event) => setDetail(clampCodePoints(event.target.value, 500))}
               className="w-full resize-none rounded-[8px] border border-line-strong bg-surface-sub px-[14px] py-2.5 text-[13px] leading-[18px] text-text placeholder:text-text-sub focus:border-primary focus:outline-none disabled:opacity-50"
             />
             <div className="mt-1 flex justify-end">
-              <span className="text-caption text-text-sub">{detail.length}/500</span>
+              <span className="text-caption text-text-sub">{countCodePoints(detail)}/500</span>
             </div>
           </div>
         )}

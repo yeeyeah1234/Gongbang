@@ -192,4 +192,42 @@ class ReportServiceTest {
         assertThat(captor.getValue().getTargetId()).isEqualTo(42L);
         assertThat(captor.getValue().getReasonCode()).isEqualTo(ReportReasonCode.SPAM);
     }
+
+    @Test
+    @DisplayName("신고 상세 내용은 이모지 500자까지 허용하고 501자는 400 INVALID_INPUT이 발생한다")
+    void 신고상세_이모지_500자_코드포인트_제한() {
+        given(memberService.findActiveMember(2L)).willReturn(Optional.of(activeTarget));
+        given(reportRepository.save(any(Report.class)))
+                .willAnswer(
+                        inv -> {
+                            Report report = inv.getArgument(0);
+                            ReflectionTestUtils.setField(report, "id", 104L);
+                            return report;
+                        });
+
+        ReportCreateResponse ok =
+                reportService.createReport(
+                        1L,
+                        new ReportCreateRequest(
+                                2L,
+                                ReportTargetType.MEMBER,
+                                null,
+                                ReportReasonCode.ABUSE,
+                                "😀".repeat(500)));
+        assertThat(ok.reportId()).isEqualTo(104L);
+
+        BusinessException ex =
+                assertThrows(
+                        BusinessException.class,
+                        () ->
+                                reportService.createReport(
+                                        1L,
+                                        new ReportCreateRequest(
+                                                2L,
+                                                ReportTargetType.MEMBER,
+                                                null,
+                                                ReportReasonCode.ABUSE,
+                                                "😀".repeat(501))));
+        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+    }
 }
