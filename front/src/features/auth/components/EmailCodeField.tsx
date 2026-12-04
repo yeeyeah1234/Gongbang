@@ -183,7 +183,7 @@ export function EmailCodeField({
           </button>
           {helpOpen && (
             <div className="mt-2 rounded-input bg-bg px-4 py-3 text-small text-text-sub">
-              <p>· 스팸함(정크 메일함)을 확인해 주세요.</p>
+              <p>· 스팸 메일함을 확인해 주세요.</p>
               <p>· 이메일 주소에 오타가 없는지 확인해 주세요.</p>
               <p>· 30초가 지나면 [재발송]으로 다시 받을 수 있어요.</p>
             </div>

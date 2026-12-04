@@ -44,6 +44,6 @@ export interface SignupRequest {
 
 export interface FindEmailResponse {
   maskedEmail: string
-  loginType: 'EMAIL' | 'KAKAO'
+  loginType: 'EMAIL' | 'KAKAO' | 'GOOGLE'
   joinedAt: string
 }

@@ -199,12 +199,6 @@ export default function SignupPage() {
 
   return (
     <AuthCard title={step === 2 ? '이메일 인증' : '회원가입'} wide={step === 4}>
-      {step === 1 && (
-        <div className="mb-8">
-          <SocialLoginButtons redirectTo={redirectTo} onUnavailable={toast.show} />
-          <p className="mt-4 text-center text-small text-text-sub">또는 이메일로 회원가입</p>
-        </div>
-      )}
       <StepIndicator current={step} />
 
       {step === 1 && (
@@ -240,6 +234,14 @@ export default function SignupPage() {
               </li>
             ))}
           </ul>
+          <p className="my-4 text-small text-text-sub">
+            필수 약관에 동의한 뒤 가입 방법을 선택해 주세요. 마케팅 동의는 선택 사항입니다.
+          </p>
+          <SocialLoginButtons
+            redirectTo={redirectTo}
+            onUnavailable={toast.show}
+            disabled={!requiredAgreed}
+          />
           <MobileActionBar>
             <Button
               variant="primary"
@@ -248,7 +250,7 @@ export default function SignupPage() {
               disabled={!requiredAgreed}
               onClick={() => setStep(2)}
             >
-              다음
+              이메일로 회원가입
             </Button>
           </MobileActionBar>
         </div>
@@ -289,7 +291,8 @@ export default function SignupPage() {
               {emailGuide.code === 'EMAIL_DUPLICATED' && (
                 <div className="mt-2 flex gap-4 font-bold text-primary">
                   <Link to="/login">로그인</Link>
-                  <Link to="/find-password">이메일·비밀번호 찾기</Link>
+                  <Link to="/find-email">이메일 찾기</Link>
+                  <Link to="/find-password">비밀번호 찾기</Link>
                 </div>
               )}
             </div>

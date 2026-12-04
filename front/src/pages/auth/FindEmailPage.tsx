@@ -57,8 +57,12 @@ export default function FindEmailPage() {
             <p className="text-small text-text-sub">가입한 이메일을 찾았어요</p>
             <p className="mt-2 text-heading font-bold text-text">{result.maskedEmail}</p>
             <p className="mt-2 text-small text-text-sub">
-              {result.loginType === 'KAKAO' ? '카카오 가입' : '이메일 가입'} · 가입일{' '}
-              {formatDate(result.joinedAt)}
+              {result.loginType === 'KAKAO'
+                ? '카카오 가입'
+                : result.loginType === 'GOOGLE'
+                  ? '구글 가입'
+                  : '이메일 가입'}{' '}
+              · 가입일 {formatDate(result.joinedAt)}
             </p>
           </div>
           <div className="mt-6 flex gap-3">
