@@ -32,6 +32,10 @@ class CommentModerationMysqlTest {
     @Autowired CommentRepository repository;
     @Autowired CommentModerationService comments;
     @Autowired BoardPostModerationService boards;
+    @Autowired com.gongbang.report.service.AdminReportService reports;
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    com.gongbang.notification.service.NotificationService notifications;
 
     @Test
     void boardManagementAndCommentRestorePersistCorrectly() {
@@ -52,12 +56,26 @@ class CommentModerationMysqlTest {
         var comment =
                 repository.saveAndFlush(Comment.forBoardPost(board, actor, null, "content", false));
         Long id = comment.getId();
-        comments.hide(actor, id);
+        jdbc.update(
+                "INSERT INTO report(reporter_id,reported_member_id,target_type,target_id,reason_code) VALUES (?,?,'COMMENT',?,'SPAM')",
+                actor,
+                actor,
+                id);
+        Long report =
+                jdbc.queryForObject(
+                        "SELECT id FROM report WHERE target_type='COMMENT' AND target_id=?",
+                        Long.class,
+                        id);
+        reports.review(
+                actor,
+                report,
+                new com.gongbang.report.service.AdminReportService.Review(
+                        "HIDE_COMMENT", "test", null));
         em.flush();
         em.clear();
         var hidden = repository.findById(id).orElseThrow();
         assertThat(hidden.isHiddenByAdmin()).isTrue();
-        comments.restoreHidden(actor, id, hidden.getDeletedAt());
+        comments.restoreDirect(actor, id, hidden.getDeletedAt());
         em.flush();
         em.clear();
         assertThat(repository.findById(id).orElseThrow().isDeleted()).isFalse();
@@ -67,6 +85,16 @@ class CommentModerationMysqlTest {
                                 Long.class,
                                 id))
                 .isEqualTo(1);
+        reports.cancelReview(
+                actor,
+                report,
+                new com.gongbang.report.service.AdminReportService.Review(
+                        null, "test cancel", null));
+        em.flush();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT status FROM report WHERE id=?", String.class, report))
+                .isEqualTo("RECEIVED");
         boards.hide(actor, board);
         em.flush();
         assertThat(boards.list(actor, key, 0).getContent())
@@ -78,6 +106,11 @@ class CommentModerationMysqlTest {
                         });
         assertThat(comments.managedList(actor, board, true)).hasSize(1);
         assertThat(comments.managedList(actor, board, false)).isEmpty();
+        var row = boards.list(actor, key, 0).getContent().get(0);
+        assertThat(row.hiddenByAdmin()).isTrue();
+        boards.restoreDirect(actor, board, row.deletedAt());
+        em.flush();
+        assertThat(boards.list(actor, key, 0).getContent().get(0).deletedAt()).isNull();
     }
 
     @Test

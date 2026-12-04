@@ -108,12 +108,14 @@ export function operationFixtures() {
       content: '관리자가 숨긴 댓글 원문입니다.',
       deletedAt: '2026-12-04T09:00:00',
       restorable: true,
+      hiddenByAdmin: true,
     },
     {
       id: 803,
       content: '작성자가 삭제한 댓글입니다.',
       deletedAt: '2026-12-04T09:00:00',
       restorable: false,
+      hiddenByAdmin: false,
     },
   ]
   const categories: Category[] = [
@@ -142,6 +144,8 @@ export function operationFixtures() {
     if (resource === 'contests' && action === 'teams')
       return Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `샘플 팀 ${i + 1}` }))
     if (resource === 'posts' && action === 'comments') return []
+    if (resource === 'board-posts' && action === 'media')
+      return { linkUrl: 'https://example.com', images: [] }
     if (resource === 'board-posts' && action === 'comments')
       return rows.comments.map((c) => ({ ...c }))
     const list = rows[resource]
@@ -164,6 +168,10 @@ export function operationFixtures() {
           row.deletedAt = new Date().toISOString()
           if (resource === 'posts') row.status = 'CLOSED'
           if (resource === 'comments') row.restorable = true
+          row.hiddenByAdmin = true
+        } else if (resource === 'board-posts' && action === 'restore' && row.hiddenByAdmin) {
+          row.deletedAt = null
+          row.hiddenByAdmin = false
         } else if (resource === 'comments' && action === 'restore' && row.restorable) {
           row.deletedAt = null
           row.restorable = false

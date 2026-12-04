@@ -17,6 +17,7 @@ public class BoardPostModerationService {
     private final com.gongbang.admin.service.AdminActivityWriter audit;
     private final BoardPostRepository repository;
     private final AdminMemberService access;
+    private final BoardPostImageService images;
 
     public record Item(
             Long id,
@@ -24,7 +25,8 @@ public class BoardPostModerationService {
             String title,
             String content,
             LocalDateTime deletedAt,
-            LocalDateTime createdAt) {}
+            LocalDateTime createdAt,
+            Boolean hiddenByAdmin) {}
 
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<Item> list(Long actor, String keyword, int page) {
@@ -46,7 +48,34 @@ public class BoardPostModerationService {
                                         p.getTitle(),
                                         p.getContent(),
                                         p.getDeletedAt(),
-                                        p.getCreatedAt()));
+                                        p.getCreatedAt(),
+                                        p.getHiddenByAdmin()));
+    }
+
+    public record Media(
+            String linkUrl,
+            java.util.List<com.gongbang.board.dto.BoardPostDetailResponse.ImageInfo> images) {}
+
+    @Transactional(readOnly = true)
+    public Media media(Long actor, Long id) {
+        access.requireAdmin(actor);
+        var post =
+                repository
+                        .findById(id)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_POST_NOT_FOUND));
+        return new Media(post.getLinkUrl(), images.findImages(id));
+    }
+
+    @Transactional
+    public void restoreDirect(Long actor, Long id, LocalDateTime expectedHiddenAt) {
+        access.requireAdmin(actor);
+        var post =
+                repository
+                        .findByIdForUpdate(id)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_POST_NOT_FOUND));
+        if (!Boolean.TRUE.equals(post.getHiddenByAdmin()))
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        restoreHidden(actor, id, expectedHiddenAt);
     }
 
     public record Target(Long authorId, String title, String content, LocalDateTime deletedAt) {}
@@ -81,7 +110,7 @@ public class BoardPostModerationService {
                         .findByIdForUpdate(id)
                         .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_POST_NOT_FOUND));
         if (!post.isDeleted()) {
-            post.delete(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
+            post.hide(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
             audit.record(actor, "BOARD_POST_HIDE", "BOARD_POST", id, null);
         }
     }

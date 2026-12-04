@@ -60,6 +60,21 @@ public class AdminModerationController {
         return ApiResponse.success();
     }
 
+    @GetMapping("/board-posts/{id}/media")
+    public ApiResponse<?> boardMedia(
+            @AuthenticationPrincipal LoginMember me, @PathVariable Long id) {
+        return ApiResponse.success(boardPosts.media(me.getMemberId(), id));
+    }
+
+    @PostMapping("/board-posts/{id}/restore")
+    public ApiResponse<?> restoreBoardPost(
+            @AuthenticationPrincipal LoginMember me,
+            @PathVariable Long id,
+            @jakarta.validation.Valid @RequestBody RestoreComment body) {
+        boardPosts.restoreDirect(me.getMemberId(), id, body.expectedHiddenAt());
+        return ApiResponse.success();
+    }
+
     @GetMapping("/board-posts/{id}/comments")
     public ApiResponse<?> boardComments(
             @AuthenticationPrincipal LoginMember me, @PathVariable Long id) {
@@ -74,7 +89,7 @@ public class AdminModerationController {
             @AuthenticationPrincipal LoginMember me,
             @PathVariable Long id,
             @jakarta.validation.Valid @RequestBody RestoreComment body) {
-        comments.restoreHidden(me.getMemberId(), id, body.expectedHiddenAt());
+        comments.restoreDirect(me.getMemberId(), id, body.expectedHiddenAt());
         return ApiResponse.success();
     }
 

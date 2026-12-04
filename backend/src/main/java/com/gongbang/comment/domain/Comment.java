@@ -47,8 +47,12 @@ public class Comment {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
-    @Column(name = "hidden_by_admin", nullable = false)
-    private boolean hiddenByAdmin;
+    @Column(name = "hidden_by_admin")
+    private Boolean hiddenByAdmin = false;
+
+    public boolean isHiddenByAdmin() {
+        return Boolean.TRUE.equals(hiddenByAdmin);
+    }
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -141,7 +145,7 @@ public class Comment {
     }
 
     public void restoreModeratedContent(java.time.LocalDateTime expectedHiddenAt) {
-        if (!hiddenByAdmin
+        if (Boolean.FALSE.equals(hiddenByAdmin)
                 || deletedAt == null
                 || expectedHiddenAt == null
                 || !deletedAt

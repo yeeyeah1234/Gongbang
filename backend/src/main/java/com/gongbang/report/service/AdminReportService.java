@@ -278,7 +278,7 @@ public class AdminReportService {
         if (!Set.of("HIDE_POST", "HIDE_BOARD_POST", "HIDE_COMMENT", "DISMISS")
                 .contains(r.getAction()))
             throw new BusinessException(ErrorCode.INVALID_INPUT, "계정 제재는 회원 관리에서 별도로 해제해 주세요");
-        if (r.getAppliedHiddenAt() != null) {
+        if (r.getAppliedHiddenAt() != null && target(actor, r).deletedAt() != null) {
             var q = QReport.report;
             var others =
                     new JPAQueryFactory(em)

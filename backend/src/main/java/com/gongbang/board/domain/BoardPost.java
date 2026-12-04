@@ -57,6 +57,14 @@ public class BoardPost {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    @Column(name = "hidden_by_admin")
+    private Boolean hiddenByAdmin = false;
+
+    public void hide(LocalDateTime now) {
+        delete(now);
+        hiddenByAdmin = true;
+    }
+
     // DB가 채우는 공통 컬럼
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -101,6 +109,7 @@ public class BoardPost {
 
     public void delete(LocalDateTime now) {
         this.deletedAt = now;
+        hiddenByAdmin = false;
     }
 
     public boolean isDeleted() {
@@ -122,7 +131,8 @@ public class BoardPost {
     }
 
     public void restoreModeratedContent(java.time.LocalDateTime expectedHiddenAt) {
-        if (deletedAt == null
+        if (Boolean.FALSE.equals(hiddenByAdmin)
+                || deletedAt == null
                 || expectedHiddenAt == null
                 || !deletedAt
                         .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
@@ -132,5 +142,6 @@ public class BoardPost {
             throw new com.gongbang.global.error.exception.BusinessException(
                     com.gongbang.global.error.ErrorCode.INVALID_INPUT, "삭제 상태가 변경되어 자동 복원할 수 없어요");
         deletedAt = null;
+        hiddenByAdmin = false;
     }
 }

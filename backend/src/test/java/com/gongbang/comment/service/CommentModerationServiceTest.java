@@ -74,4 +74,16 @@ class CommentModerationServiceTest {
                 .isInstanceOf(BusinessException.class);
         verifyNoInteractions(repository, em, audit);
     }
+
+    @Test
+    void unknownLegacyDeletionRequiresReportProvenance() {
+        var comment = Comment.forPost(8L, 2L, null, "content", false);
+        comment.hide(now);
+        org.springframework.test.util.ReflectionTestUtils.setField(comment, "hiddenByAdmin", null);
+        when(em.find(Comment.class, 7L, LockModeType.PESSIMISTIC_WRITE)).thenReturn(comment);
+        assertThatThrownBy(() -> service.restoreDirect(1L, 7L, now))
+                .isInstanceOf(BusinessException.class);
+        service.restoreHidden(1L, 7L, now);
+        assertThat(comment.isDeleted()).isFalse();
+    }
 }

@@ -44,6 +44,7 @@ export interface AdminItem {
   createdAt?: string | null
   deletedAt?: string | null
   restorable?: boolean
+  hiddenByAdmin?: boolean | null
   reason?: string
   targetType?: string
   targetId?: number

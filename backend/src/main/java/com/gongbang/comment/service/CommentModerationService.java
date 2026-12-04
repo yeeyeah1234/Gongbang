@@ -70,7 +70,12 @@ public class CommentModerationService {
     }
 
     public record ManagedItem(
-            Long id, Long authorId, String content, LocalDateTime deletedAt, boolean restorable) {}
+            Long id,
+            Long authorId,
+            String content,
+            LocalDateTime deletedAt,
+            boolean restorable,
+            Boolean hiddenByAdmin) {}
 
     @Transactional(readOnly = true)
     public List<ManagedItem> managedList(Long actor, Long id, boolean board) {
@@ -87,9 +92,12 @@ public class CommentModerationService {
                                         c.getAuthorId(),
                                         c.getDeletedAt() == null || c.isHiddenByAdmin()
                                                 ? c.getContent()
-                                                : "작성자가 삭제한 댓글입니다.",
+                                                : c.getHiddenByAdmin() == null
+                                                        ? "삭제·숨김 사유를 확인할 수 없는 댓글입니다."
+                                                        : "작성자가 삭제한 댓글입니다.",
                                         c.getDeletedAt(),
-                                        c.isHiddenByAdmin()))
+                                        c.isHiddenByAdmin(),
+                                        c.getHiddenByAdmin()))
                 .toList();
     }
 
@@ -98,6 +106,15 @@ public class CommentModerationService {
     public void lockForModeration(Long actor, Long id) {
         access.requireAdmin(actor);
         em.find(Comment.class, id, LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    @Transactional
+    public void restoreDirect(Long actor, Long id, LocalDateTime expectedHiddenAt) {
+        access.requireAdmin(actor);
+        var target = em.find(Comment.class, id, LockModeType.PESSIMISTIC_WRITE);
+        if (target == null) throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        if (!target.isHiddenByAdmin()) throw new BusinessException(ErrorCode.INVALID_INPUT);
+        restoreHidden(actor, id, expectedHiddenAt);
     }
 
     @Transactional
