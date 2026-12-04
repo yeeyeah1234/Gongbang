@@ -55,6 +55,12 @@ public class Member {
     @Column(name = "google_id", length = 50, unique = true)
     private String googleId;
 
+    public void linkSocial(LoginType provider, String providerId) {
+        if (provider == LoginType.GOOGLE) googleId = providerId;
+        else if (provider == LoginType.KAKAO) kakaoId = providerId;
+        else throw new IllegalArgumentException("Unsupported provider");
+    }
+
     @Column(name = "nickname", length = 10, unique = true)
     private String nickname;
 
