@@ -25,6 +25,16 @@ public class CommentModerationService {
             Long id, Long postId, Long authorId, String content, LocalDateTime deletedAt) {}
 
     @Transactional(readOnly = true)
+    public boolean isAuthorDeleted(Long actor, Long id) {
+        access.requireAdmin(actor);
+        var comment =
+                repository
+                        .findById(id)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        return comment.isDeleted() && Boolean.FALSE.equals(comment.getHiddenByAdmin());
+    }
+
+    @Transactional(readOnly = true)
     public Long reportAuthor(Long id) {
         return repository
                 .findById(id)

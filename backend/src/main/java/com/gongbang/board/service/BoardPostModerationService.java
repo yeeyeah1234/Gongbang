@@ -81,6 +81,16 @@ public class BoardPostModerationService {
     public record Target(Long authorId, String title, String content, LocalDateTime deletedAt) {}
 
     @Transactional(readOnly = true)
+    public boolean isAuthorDeleted(Long actor, Long id) {
+        access.requireAdmin(actor);
+        var post =
+                repository
+                        .findById(id)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_POST_NOT_FOUND));
+        return post.isDeleted() && Boolean.FALSE.equals(post.getHiddenByAdmin());
+    }
+
+    @Transactional(readOnly = true)
     public java.util.Map<Long, String> reportTitles(Long actor, java.util.Collection<Long> ids) {
         access.requireAdmin(actor);
         if (ids.isEmpty()) return java.util.Map.of();

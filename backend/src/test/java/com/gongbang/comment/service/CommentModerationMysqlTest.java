@@ -33,6 +33,8 @@ class CommentModerationMysqlTest {
     @Autowired CommentModerationService comments;
     @Autowired BoardPostModerationService boards;
     @Autowired com.gongbang.report.service.AdminReportService reports;
+    @Autowired com.gongbang.board.service.BoardPostCommandService boardCommands;
+    @Autowired CommentCommandService commentCommands;
 
     @org.springframework.boot.test.mock.mockito.MockBean
     com.gongbang.notification.service.NotificationService notifications;
@@ -119,5 +121,106 @@ class CommentModerationMysqlTest {
         c.delete(LocalDateTime.now());
         assertThatThrownBy(() -> c.restoreModeratedContent(c.getDeletedAt()))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void 직접복원후작성자가삭제해도삭제를보존하며신고처리를취소한다(boolean boardTarget) {
+        String key = UUID.randomUUID().toString();
+        jdbc.update(
+                "INSERT INTO member(email,nickname,status,role) VALUES (?,?,'ACTIVE','ADMIN')",
+                key + "@test.local",
+                "t" + key.substring(0, 8));
+        Long actor =
+                jdbc.queryForObject(
+                        "SELECT id FROM member WHERE email=?", Long.class, key + "@test.local");
+        jdbc.update(
+                "INSERT INTO board_post(author_id,category,title,content) VALUES (?,'TIP',?,'body')",
+                actor,
+                key);
+        Long board =
+                jdbc.queryForObject("SELECT id FROM board_post WHERE title=?", Long.class, key);
+        Long target =
+                boardTarget
+                        ? board
+                        : repository
+                                .saveAndFlush(
+                                        Comment.forBoardPost(board, actor, null, "content", false))
+                                .getId();
+        String type = boardTarget ? "BOARD_POST" : "COMMENT";
+        String table = boardTarget ? "board_post" : "comment";
+        jdbc.update(
+                "INSERT INTO report(reporter_id,reported_member_id,target_type,target_id,reason_code) VALUES (?,?,?,?,'SPAM')",
+                actor,
+                actor,
+                type,
+                target);
+        Long report =
+                jdbc.queryForObject(
+                        "SELECT id FROM report WHERE target_type=? AND target_id=?",
+                        Long.class,
+                        type,
+                        target);
+        reports.review(
+                actor,
+                report,
+                new com.gongbang.report.service.AdminReportService.Review(
+                        "HIDE_" + type, "test", null));
+        em.flush();
+        em.clear();
+        LocalDateTime hiddenAt =
+                jdbc.queryForObject(
+                        "SELECT deleted_at FROM " + table + " WHERE id=?",
+                        LocalDateTime.class,
+                        target);
+        if (boardTarget) {
+            boards.restoreDirect(actor, target, hiddenAt);
+            boardCommands.delete(actor, target);
+        } else {
+            comments.restoreDirect(actor, target, hiddenAt);
+            commentCommands.deleteComment(target, actor);
+        }
+        em.flush();
+        em.clear();
+        LocalDateTime deletedAt =
+                jdbc.queryForObject(
+                        "SELECT deleted_at FROM " + table + " WHERE id=?",
+                        LocalDateTime.class,
+                        target);
+        reports.cancelReview(
+                actor,
+                report,
+                new com.gongbang.report.service.AdminReportService.Review(null, "cancel", null));
+        em.flush();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT status FROM report WHERE id=?", String.class, report))
+                .isEqualTo("RECEIVED");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT deleted_at FROM " + table + " WHERE id=?",
+                                LocalDateTime.class,
+                                target))
+                .isEqualTo(deletedAt)
+                .isNotNull();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT hidden_by_admin FROM " + table + " WHERE id=?",
+                                Boolean.class,
+                                target))
+                .isFalse();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM report_review_cancellation WHERE report_id=?",
+                                Integer.class,
+                                report))
+                .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM admin_activity WHERE action=? AND target_id=?",
+                                Integer.class,
+                                type + "_RESTORE",
+                                target))
+                .isEqualTo(1);
     }
 }
