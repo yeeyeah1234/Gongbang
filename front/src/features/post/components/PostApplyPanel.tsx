@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { getErrorMessage } from '../../../api/errors'
 import { Badge } from '../../../components/ui/Badge'
@@ -169,11 +169,17 @@ function ApplyButton({ post, onError, size }: PostApplyPanelProps & { size: Butt
   const apply = useApplyToPost()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
+  // isPending은 다음 렌더에야 바뀌어, 빠르게 두 번 누르면 두 번 보내진다
+  const sending = useRef(false)
 
   const confirm = () => {
     // REC-001 ④ 요청 중에는 다시 보내지 않는다
-    if (apply.isPending) return
+    if (sending.current) return
+    sending.current = true
     apply.mutate(post.postId, {
+      onSettled: () => {
+        sending.current = false
+      },
       onSuccess: () => setConfirmOpen(false),
       onError: (error) => {
         setConfirmOpen(false)

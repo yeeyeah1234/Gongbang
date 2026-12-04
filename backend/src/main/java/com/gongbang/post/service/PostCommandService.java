@@ -346,6 +346,11 @@ public class PostCommandService {
 
     /** MY-11: 삭제된 모집글의 팀도 남으므로 삭제 여부와 무관하게 행을 잠근다. */
     public void lockForWithdrawal(Long postId) {
+        lockPostIncludingDeleted(postId);
+    }
+
+    /** 삭제 여부와 무관하게 모집글 행을 잠근다 (MY-11 탈퇴, REC-002 지원 취소). 행이 없으면 404 POST_NOT_FOUND. */
+    public void lockPostIncludingDeleted(Long postId) {
         recruitPostRepository
                 .findByIdForUpdate(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));

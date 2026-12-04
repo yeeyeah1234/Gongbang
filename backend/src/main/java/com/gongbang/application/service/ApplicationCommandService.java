@@ -84,9 +84,17 @@ public class ApplicationCommandService {
      * REC-002 지원 취소. 본인의 대기 지원만 지울 수 있다 (①⑤). 행을 지우므로 모집중이면 다시 지원할 수 있다 (③). 작성자의 수락·거절과 겹치지 않게 지원
      * 행을 잠근 뒤 상태를 확인한다 (④).
      *
+     * <p>잠금 순서는 모집글 → 지원 (수락·삭제와 같음). 지원 행만 잠그면 모집글 삭제의 대기 지원 종료와 교착이 난다. 삭제된 글의 지원은 종료(CLOSED)라서
+     * 409를 받아야 하므로 삭제 여부를 보지 않고 잠근다.
+     *
      * @param memberId 로그인 회원 ID (인증 모듈에서 받는다)
      */
     public void cancel(Long memberId, Long applicationId) {
+        Long postId =
+                applicationRepository
+                        .findPostIdById(applicationId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
+        postCommandService.lockPostIncludingDeleted(postId);
         Application application =
                 applicationRepository
                         .findByIdForUpdate(applicationId)
