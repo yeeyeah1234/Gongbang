@@ -78,6 +78,7 @@ public class ChatQueryService {
         Map<Long, ChatMessage> latestMessageByRoom = loadLatestMessagesByRoom(roomIds);
         Map<Long, MemberProfileSummary> profiles =
                 loadProfilesForRooms(rooms, membersByRoom, latestMessageByRoom, memberId);
+        Map<Long, Set<Long>> activeTeamMembersByTeam = loadActiveTeamMembersForDirectRooms(rooms);
 
         List<MyChatRoomResponse> result = new ArrayList<>(rooms.size());
         for (ChatRoom room : rooms) {
@@ -92,7 +93,8 @@ public class ChatQueryService {
                             team.name(),
                             membersByRoom.getOrDefault(room.getId(), List.of()),
                             latestMessageByRoom.get(room.getId()),
-                            profiles);
+                            profiles,
+                            activeTeamMembersByTeam.getOrDefault(room.getTeamId(), Set.of()));
             result.add(
                     new MyChatRoomResponse(
                             room.getTeamId(),
@@ -124,6 +126,7 @@ public class ChatQueryService {
         Map<Long, ChatMessage> latestMessageByRoom = loadLatestMessagesByRoom(roomIds);
         Map<Long, MemberProfileSummary> profiles =
                 loadProfilesForRooms(rooms, membersByRoom, latestMessageByRoom, memberId);
+        Map<Long, Set<Long>> activeTeamMembersByTeam = loadActiveTeamMembersForDirectRooms(rooms);
         String teamName = teamService.getTeamName(teamId);
 
         List<ChatRoomResponse> result = new ArrayList<>(rooms.size());
@@ -135,7 +138,8 @@ public class ChatQueryService {
                             teamName,
                             membersByRoom.getOrDefault(room.getId(), List.of()),
                             latestMessageByRoom.get(room.getId()),
-                            profiles));
+                            profiles,
+                            activeTeamMembersByTeam.getOrDefault(room.getTeamId(), Set.of())));
         }
         return result;
     }
@@ -222,29 +226,43 @@ public class ChatQueryService {
         return memberService.getProfileSummaries(memberIds);
     }
 
+    private Map<Long, Set<Long>> loadActiveTeamMembersForDirectRooms(List<ChatRoom> rooms) {
+        Set<Long> directTeamIds = new LinkedHashSet<>();
+        for (ChatRoom room : rooms) {
+            if (room.getType() == ChatRoomType.DIRECT) {
+                directTeamIds.add(room.getTeamId());
+            }
+        }
+        if (directTeamIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Set<Long>> activeByTeam = new HashMap<>();
+        for (Long directTeamId : directTeamIds) {
+            List<Long> activeIds = teamService.findActiveMemberIds(directTeamId);
+            activeByTeam.put(directTeamId, activeIds != null ? Set.copyOf(activeIds) : Set.of());
+        }
+        return activeByTeam;
+    }
+
     private ChatRoomResponse toChatRoomResponse(
             ChatRoom room,
             Long myMemberId,
             String teamName,
             List<ChatRoomMember> members,
             ChatMessage lastMessage,
-            Map<Long, MemberProfileSummary> profiles) {
+            Map<Long, MemberProfileSummary> profiles,
+            Set<Long> activeTeamMemberIds) {
         ChatRoomResponse.PartnerInfo partner = null;
         String roomName = teamName;
 
         if (room.getType() == ChatRoomType.DIRECT) {
             Long partnerId = findPartnerId(room, members, myMemberId).orElse(null);
-            boolean partnerPresent =
-                    partnerId != null
-                            && members.stream()
-                                    .anyMatch(
-                                            crm ->
-                                                    Objects.equals(
-                                                            crm.getId().getMemberId(), partnerId));
+            boolean partnerActiveTeamMember =
+                    partnerId != null && activeTeamMemberIds.contains(partnerId);
             MemberProfileSummary profile = partnerId != null ? profiles.get(partnerId) : null;
             String nickname = profile != null ? profile.nickname() : "탈퇴한 사용자";
             String displayName =
-                    (!partnerPresent && !"탈퇴한 사용자".equals(nickname))
+                    (!partnerActiveTeamMember && !"탈퇴한 사용자".equals(nickname))
                             ? nickname + " (나간 팀원)"
                             : nickname;
             String profileImageUrl = profile != null ? profile.profileImageUrl() : null;

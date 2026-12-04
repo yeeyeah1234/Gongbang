@@ -84,6 +84,10 @@ public class ChatMessageAfterCommitListener {
                 message.getCreatedAt() != null ? message.getCreatedAt() : LocalDateTime.now();
 
         String teamName = resolveTeamName(event.teamId());
+        Set<Long> activeTeamMembers =
+                roomType == ChatRoomType.DIRECT
+                        ? resolveActiveTeamMembers(event.teamId())
+                        : Set.of();
         MemberProfileSummary senderProfile =
                 message.getSenderId() != null ? profiles.get(message.getSenderId()) : null;
         String senderNickname =
@@ -112,7 +116,13 @@ public class ChatMessageAfterCommitListener {
 
             String roomName =
                     resolveRoomNameForParticipant(
-                            roomType, room, teamName, participants, participantId, profiles);
+                            roomType,
+                            room,
+                            teamName,
+                            participants,
+                            participantId,
+                            profiles,
+                            activeTeamMembers);
             ChatMemberEventPayload memberPayload =
                     new ChatMemberEventPayload(
                             event.teamId(),
@@ -169,36 +179,48 @@ public class ChatMessageAfterCommitListener {
         }
     }
 
+    private Set<Long> resolveActiveTeamMembers(Long teamId) {
+        try {
+            List<Long> ids = teamService.findActiveMemberIds(teamId);
+            return ids != null ? Set.copyOf(ids) : Set.of();
+        } catch (RuntimeException ignored) {
+            return Set.of();
+        }
+    }
+
     private static String resolveRoomNameForParticipant(
             ChatRoomType roomType,
             ChatRoom room,
             String teamName,
             List<ChatRoomMember> participants,
             Long participantId,
-            Map<Long, MemberProfileSummary> profiles) {
+            Map<Long, MemberProfileSummary> profiles,
+            Set<Long> activeTeamMembers) {
         if (roomType == ChatRoomType.TEAM) {
             return teamName;
         }
-        java.util.Optional<Long> activePartner =
+        Long partnerId =
                 participants.stream()
                         .map(crm -> crm.getId().getMemberId())
                         .filter(id -> id != null && !Objects.equals(id, participantId))
-                        .findFirst();
-        if (activePartner.isPresent()) {
-            MemberProfileSummary profile = profiles.get(activePartner.get());
-            return profile != null ? profile.nickname() : "1:1 채팅";
-        }
-        if (room == null) {
+                        .findFirst()
+                        .or(
+                                () ->
+                                        room != null
+                                                ? room.extractDirectPartnerId(participantId)
+                                                : java.util.Optional.empty())
+                        .orElse(null);
+        if (partnerId == null) {
             return "1:1 채팅";
         }
-        return room.extractDirectPartnerId(participantId)
-                .map(
-                        partnerId -> {
-                            MemberProfileSummary profile = profiles.get(partnerId);
-                            String nickname = profile != null ? profile.nickname() : "탈퇴한 사용자";
-                            return "탈퇴한 사용자".equals(nickname) ? nickname : nickname + " (나간 팀원)";
-                        })
-                .orElse("1:1 채팅");
+        MemberProfileSummary profile = profiles.get(partnerId);
+        if (profile == null) {
+            return activeTeamMembers.contains(partnerId) ? "1:1 채팅" : "탈퇴한 사용자";
+        }
+        String nickname = profile.nickname();
+        return (!activeTeamMembers.contains(partnerId) && !"탈퇴한 사용자".equals(nickname))
+                ? nickname + " (나간 팀원)"
+                : nickname;
     }
 
     private long calculateUnreadCount(Long roomId, Long latestMessageId, ChatRoomMember crm) {
