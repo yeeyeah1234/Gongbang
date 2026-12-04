@@ -48,13 +48,13 @@ const TERMS: Record<TermsType, { title: string; body: { heading: string; text: s
     body: [
       {
         heading: '수신 내용',
-        text: '새 기능·이벤트·추천 공모전 소식을 이메일로 보내 드립니다. 동의하지 않아도 가입할 수 있어요.',
+        text: '선택한 관심 분야에 새로 등록된 공모전을 매일 오전 9시(한국 시간)에 모아 이메일로 보내 드립니다. 신규 공모전이 없으면 발송하지 않습니다. 동의하지 않아도 가입할 수 있고, 인증번호·계정 보안·업무 알림 메일에는 영향을 주지 않습니다. 마이페이지 > 계정 설정 > 알림 수신 설정에서 언제든 수신을 끌 수 있습니다.',
       },
     ],
   },
 }
 
-export const TERMS_VERSION = '1.2'
+export const TERMS_VERSION = '1.3'
 
 interface TermsModalProps {
   type: TermsType | null
@@ -82,7 +82,7 @@ export function TermsModal({ type, onClose, onAgree }: TermsModalProps) {
         </>
       }
     >
-      <p className="text-small text-text-sub">시행일 2026.11.01 · 버전 {TERMS_VERSION}</p>
+      <p className="text-small text-text-sub">시행일 2026.12.05 · 버전 {TERMS_VERSION}</p>
       <div className="mt-4 max-h-[320px] overflow-y-auto rounded-input border border-line bg-bg p-5">
         {terms.body.map((section) => (
           <section key={section.heading} className="mb-4 last:mb-0">

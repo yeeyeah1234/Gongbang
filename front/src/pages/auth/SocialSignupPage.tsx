@@ -23,7 +23,7 @@ import { useCategories } from '../../features/contest/hooks'
 const TERMS_ROWS: { type: TermsType; label: string }[] = [
   { type: 'SERVICE', label: '[필수] 서비스 이용약관 동의' },
   { type: 'PRIVACY', label: '[필수] 개인정보 수집·이용 동의' },
-  { type: 'MARKETING', label: '[선택] 마케팅 정보 수신 동의' },
+  { type: 'MARKETING', label: '[선택] 관심 분야 신규 공모전 이메일 수신 (매일 오전 9시)' },
 ]
 
 interface SocialSignupState {

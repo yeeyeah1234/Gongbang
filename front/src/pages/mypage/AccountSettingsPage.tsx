@@ -17,6 +17,7 @@ import { useAuthStore } from '../../features/auth/store'
 import { changePassword, withdraw } from '../../features/member/api'
 import { MyPageLayout } from '../../features/member/components/MyPageLayout'
 import { SocialConnections } from '../../features/member/components/SocialConnections'
+import { MarketingConsentSetting } from '../../features/member/components/MarketingConsentSetting'
 import { formatDate } from '../../features/member/constants'
 import { useMyProfile } from '../../features/member/hooks'
 import {
@@ -369,14 +370,15 @@ function NotificationSettingsTab({
 
   return (
     <div className="mx-auto w-full max-w-[960px]">
+      <MarketingConsentSetting onToast={onToast} />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-input bg-surface-sub px-5 py-4">
         <div>
-          <p className="text-body font-bold text-text">이메일 알림 모두 끄기</p>
+          <p className="text-body font-bold text-text">일반 이메일 알림 모두 끄기</p>
           <p className="text-caption text-text-sub">사이트 알림은 기존 설정을 유지해요.</p>
         </div>
         <Toggle
           disabled={saving}
-          label="이메일 알림 모두 끄기"
+          label="일반 이메일 알림 모두 끄기"
           checked={allEmailOff}
           onChange={turnOffAllEmail}
         />

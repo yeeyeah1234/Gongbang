@@ -13,6 +13,14 @@ import org.springframework.data.repository.query.Param;
 
 public interface ContestRepository extends JpaRepository<Contest, Long> {
 
+    @Query(
+            "select c from Contest c where c.category.id in :categories and c.createdAt >= :start and c.createdAt < :end and c.endDate >= :today order by c.createdAt, c.id")
+    List<Contest> findNewForInterests(
+            @Param("categories") Collection<Long> categories,
+            @Param("start") java.time.LocalDateTime start,
+            @Param("end") java.time.LocalDateTime end,
+            @Param("today") java.time.LocalDate today);
+
     Optional<Contest> findBySourceUrl(String sourceUrl);
 
     /** CRW-01 (#246): 동시 배치 갱신 시 같은 공모전 행을 직렬화한다. */
