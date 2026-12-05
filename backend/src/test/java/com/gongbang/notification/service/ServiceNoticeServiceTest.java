@@ -59,6 +59,21 @@ class ServiceNoticeServiceTest {
     }
 
     @Test
+    void 같은공지재시도는_기존ID만반환하고_알림과메일을_다시보내지않는다() {
+        admin();
+        when(repository.findRecentDuplicate(eq("공지"), eq("내용"), eq(true), eq(true), any()))
+                .thenReturn(Optional.of(8L));
+        assertThat(
+                        service.create(
+                                new LoginMember(1L, MemberRole.ADMIN),
+                                new ServiceNoticeRequest(" 공지 ", " 내용 ", true, true)))
+                .isEqualTo(8L);
+        verify(repository).lockCreation();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(notifications, emails);
+    }
+
+    @Test
     void 일반공지_이메일요청은_거부한다() {
         admin();
         assertThatThrownBy(
