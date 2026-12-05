@@ -19,10 +19,15 @@ export async function sendCode(email: string, purpose: VerificationPurpose, newS
   return res.data.data
 }
 
-export async function verifyCode(email: string, purpose: VerificationPurpose, code: string) {
+export async function verifyCode(
+  email: string,
+  purpose: VerificationPurpose,
+  code: string,
+  newSignup = false,
+) {
   const res = await apiClient.post<ApiResponse<{ verificationToken: string }>>(
     '/api/auth/email/verify',
-    { email, purpose, code },
+    { email, purpose, code, newSignup },
   )
   return res.data.data.verificationToken
 }

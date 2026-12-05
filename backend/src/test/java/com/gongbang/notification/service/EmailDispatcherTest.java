@@ -104,4 +104,24 @@ class EmailDispatcherTest {
         assertThat(mail.getRetryCount()).isEqualTo(1);
         assertThat(mail.getSentAt()).isNull();
     }
+
+    @Test
+    void expiredVerificationMailIsCanceledBeforeSmtp() {
+        var sender = mock(JavaMailSender.class);
+        var composer = mock(EmailMessageComposer.class);
+        var mail =
+                new EmailOutbox(
+                        null,
+                        "test@example.com",
+                        "VERIFICATION_CODE",
+                        true,
+                        com.gongbang.notification.domain.SendMode.IMMEDIATE,
+                        null,
+                        "code",
+                        "body",
+                        java.time.LocalDateTime.now().minusMinutes(4));
+        assertThat(dispatcher(sender, composer).dispatch(mail)).isFalse();
+        assertThat(mail.getStatus()).isEqualTo(EmailOutbox.Status.CANCELED);
+        org.mockito.Mockito.verifyNoInteractions(sender, composer);
+    }
 }

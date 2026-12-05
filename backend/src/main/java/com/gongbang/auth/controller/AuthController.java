@@ -51,7 +51,10 @@ public class AuthController {
         return ApiResponse.success(
                 new VerifyCodeResponse(
                         emailVerificationService.verify(
-                                request.email(), request.purpose(), request.code())));
+                                request.email(),
+                                request.purpose(),
+                                request.code(),
+                                Boolean.TRUE.equals(request.newSignup()))));
     }
 
     @PostMapping("/api/auth/signup")

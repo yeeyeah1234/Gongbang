@@ -63,6 +63,24 @@ public class EmailOutboxService {
         return sent;
     }
 
+    /** #267: 인증번호 요청과 메일 발송을 분리해 SMTP 응답으로 계정 유무가 드러나지 않게 한다. */
+    public void enqueueVerificationCode(
+            String email, String code, LocalDateTime requestedAt, boolean eligible) {
+        EmailOutbox mail =
+                new EmailOutbox(
+                        null,
+                        email,
+                        "VERIFICATION_CODE",
+                        true,
+                        SendMode.IMMEDIATE,
+                        null,
+                        "[공방] 인증번호를 확인해 주세요",
+                        "인증번호: " + code + "\n\n요청 후 3분 안에 입력해 주세요. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.",
+                        requestedAt);
+        if (!eligible) mail.cancel();
+        outboxRepository.save(mail);
+    }
+
     public void enqueueSignupComplete(Member member) {
         security(
                 member,

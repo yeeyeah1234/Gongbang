@@ -16,4 +16,21 @@ class EmailOutboxServiceTest {
         assertThat(EmailOutboxService.avoidNight(LocalDateTime.of(2026, 11, 16, 14, 0)))
                 .isEqualTo(LocalDateTime.of(2026, 11, 16, 14, 0));
     }
+
+    @Test
+    void ineligibleVerificationMailIsStoredCanceledAndNeverSentInline() {
+        var repo =
+                org.mockito.Mockito.mock(
+                        com.gongbang.notification.repository.EmailOutboxRepository.class);
+        var dispatcher = org.mockito.Mockito.mock(EmailDispatcher.class);
+        var service = new EmailOutboxService(repo, dispatcher);
+        service.enqueueVerificationCode("test@example.com", "123456", LocalDateTime.now(), false);
+        var mail =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.gongbang.notification.domain.EmailOutbox.class);
+        org.mockito.Mockito.verify(repo).save(mail.capture());
+        assertThat(mail.getValue().getStatus())
+                .isEqualTo(com.gongbang.notification.domain.EmailOutbox.Status.CANCELED);
+        org.mockito.Mockito.verifyNoInteractions(dispatcher);
+    }
 }

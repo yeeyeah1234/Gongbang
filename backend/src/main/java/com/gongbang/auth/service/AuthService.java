@@ -49,6 +49,17 @@ public class AuthService {
     private final EmailOutboxService emailOutboxService;
     private final NotificationService notificationService;
 
+    private String dummyPasswordHash;
+
+    @jakarta.annotation.PostConstruct
+    void initializeDummyPassword() {
+        dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    private BusinessException invalidLogin() {
+        return new BusinessException(ErrorCode.LOGIN_FAILED, "이메일 또는 비밀번호를 확인해 주세요.");
+    }
+
     @Value("${app.jwt.refresh-days:1}")
     private long refreshDays;
 
@@ -88,17 +99,28 @@ public class AuthService {
                 "요청이 너무 많아요. 1시간 뒤에 다시 시도해 주세요");
         LocalDateTime now = LocalDateTime.now();
         String email = EmailVerificationService.normalize(request.email());
-        // ② 가입되지 않은 이메일은 횟수를 세지 않는다
-        Member member =
-                memberService
-                        .findByEmailForUpdate(email)
-                        .orElseThrow(() -> new BusinessException(ErrorCode.EMAIL_NOT_FOUND));
-        checkWithdrawn(member);
-        if (!member.isActive() || !member.isEmailMember()) {
-            throw new BusinessException(ErrorCode.EMAIL_NOT_FOUND);
+        boolean verifiedEmail =
+                request.extraVerificationToken() != null
+                        && !request.extraVerificationToken().isBlank();
+        if (verifiedEmail)
+            emailVerificationService.requireVerifiedEmail(
+                    request.extraVerificationToken(), VerificationPurpose.LOGIN, email);
+        Member member = memberService.findByEmailForUpdate(email).orElse(null);
+        // 존재하지 않는 계정·소셜 계정에도 동일한 비용의 비밀번호 검증을 수행한다.
+        boolean passwordMatches =
+                passwordEncoder.matches(
+                        request.password(),
+                        member == null || member.getPasswordHash() == null
+                                ? dummyPasswordHash
+                                : member.getPasswordHash());
+        if (member == null || !member.isEmailMember()) throw invalidLogin();
+        if (!member.isActive()) {
+            if (verifiedEmail || passwordMatches) checkWithdrawn(member);
+            throw invalidLogin();
         }
         member.clearExpiredLock(now);
         if (member.isLocked(now)) {
+            if (!verifiedEmail && !passwordMatches) throw invalidLogin();
             throw new BusinessException(
                     ErrorCode.ACCOUNT_LOCKED,
                     "로그인 시도가 반복돼 30분 동안 로그인할 수 없어요 ("
@@ -106,36 +128,22 @@ public class AuthService {
                             + " 이후 다시 시도해 주세요)");
         }
         if (member.needsExtraVerification()) {
-            // ③ 추가 인증번호를 맞혀야 다시 로그인할 수 있다
-            if (request.extraVerificationToken() == null
-                    || request.extraVerificationToken().isBlank()) {
-                throw new BusinessException(ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+            if (!verifiedEmail) {
+                if (passwordMatches)
+                    throw new BusinessException(ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+                throw invalidLogin();
             }
-            emailVerificationService.requireVerifiedEmail(
-                    request.extraVerificationToken(), VerificationPurpose.LOGIN, email);
             member.passExtraVerification();
         }
-        if (!passwordEncoder.matches(request.password(), member.getPasswordHash())) {
-            int failCount = member.increaseLoginFail(now);
+        if (!passwordMatches) {
+            member.increaseLoginFail(now);
             if (member.isLocked(now)) {
-                // ④ 보안 메일
                 emailOutboxService.enqueueLoginLocked(member);
-                throw new BusinessException(
-                        ErrorCode.ACCOUNT_LOCKED,
-                        "로그인 시도가 반복돼 30분 동안 로그인할 수 없어요 ("
-                                + member.getLockedUntil().format(HM)
-                                + " 이후 다시 시도해 주세요)");
-            }
-            if (member.needsExtraVerification()) {
+                if (verifiedEmail) throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
+            } else if (member.needsExtraVerification()) {
                 emailOutboxService.enqueueLoginVerificationRequired(member);
-                throw new BusinessException(ErrorCode.EXTRA_VERIFICATION_REQUIRED);
             }
-            int shown =
-                    failCount > Member.EXTRA_VERIFICATION_FAIL_COUNT
-                            ? failCount - Member.EXTRA_VERIFICATION_FAIL_COUNT
-                            : failCount;
-            throw new BusinessException(
-                    ErrorCode.LOGIN_FAILED, "이메일 또는 비밀번호가 맞지 않아요 (5번 중 " + shown + "번)");
+            throw invalidLogin();
         }
         member.loggedIn(now);
         return issue(member, request.rememberMe());
@@ -189,6 +197,7 @@ public class AuthService {
                 memberService
                         .findByEmailForUpdate(email)
                         .orElseThrow(() -> new BusinessException(ErrorCode.EMAIL_NOT_FOUND));
+        memberService.checkEmailRegistered(email, VerificationPurpose.RESET);
         PasswordPolicy.validate(newPassword);
         if (passwordEncoder.matches(newPassword, member.getPasswordHash())) {
             throw new BusinessException(ErrorCode.SAME_AS_OLD_PASSWORD);
