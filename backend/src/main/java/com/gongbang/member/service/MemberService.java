@@ -76,6 +76,20 @@ public class MemberService {
         return memberRepository.findByEmail(email);
     }
 
+    /** 로그인 실패 횟수·비밀번호 변경은 같은 회원 행에서 직렬화한다. */
+    @Transactional
+    public Optional<Member> findByEmailForUpdate(String email) {
+        return memberRepository.findByEmailForUpdate(email);
+    }
+
+    @Transactional
+    public Member getActiveMemberForUpdate(Long memberId) {
+        return memberRepository
+                .findForRoleUpdate(memberId)
+                .filter(Member::isActive)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+    }
+
     @Transactional(readOnly = true)
     public Optional<Member> findByNickname(String nickname) {
         return memberRepository.findByNickname(nickname).filter(Member::isActive);

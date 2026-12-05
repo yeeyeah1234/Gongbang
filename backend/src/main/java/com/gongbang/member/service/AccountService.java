@@ -42,9 +42,10 @@ public class AccountService {
     @Transactional(noRollbackFor = BusinessException.class)
     public void changePassword(
             Long memberId, String currentPassword, String newPassword, String rawRefreshToken) {
-        Member member = memberService.getActiveMember(memberId);
+        Member member = memberService.getActiveMemberForUpdate(memberId);
         if (!member.isEmailMember()) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "카카오로 가입한 계정은 카카오에서 비밀번호를 관리해요");
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT, "소셜 계정의 비밀번호는 해당 로그인 서비스에서 관리해 주세요");
         }
         if (!passwordEncoder.matches(currentPassword, member.getPasswordHash())) {
             int failCount = countFail(memberId);
