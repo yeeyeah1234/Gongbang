@@ -91,7 +91,7 @@ export default function FindPasswordPage() {
   }
 
   return (
-    <AuthCard title="비밀번호 찾기" description="가입한 이메일로 인증번호를 보내드려요.">
+    <AuthCard title="비밀번호 찾기" description="이메일 인증 후 비밀번호를 재설정할 수 있어요.">
       <div className="flex flex-col gap-6">
         <Input
           id="reset-email"
@@ -114,7 +114,7 @@ export default function FindPasswordPage() {
         {guide && (
           <div className="rounded-input bg-bg px-4 py-3 text-small text-text" role="alert">
             <p>{guide.message}</p>
-            {/* ⑥ 가입 안 됨 / 탈퇴 신청 계정 안내 */}
+            {/* 이메일 인증 후에만 계정 상태를 안내한다. */}
             {guide.code === 'EMAIL_NOT_FOUND' && (
               <Link to="/signup" className="mt-2 inline-block font-bold text-primary">
                 회원가입

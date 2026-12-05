@@ -8,7 +8,7 @@ import type { VerificationPurpose } from '../types'
 interface EmailCodeFieldProps {
   email: string
   purpose: VerificationPurpose
-  // 인증번호 받기 전 이메일 확인 결과(가입된 이메일·탈퇴 계정 등)는 부모가 처리한다
+  // 이메일 인증 성공 후 확인된 계정 안내는 부모가 처리한다
   onSendError?: (code: string | null, message: string | null) => void
   onVerified: (verificationToken: string) => void
   autoSend?: boolean
@@ -93,10 +93,22 @@ export function EmailCodeField({
     setVerifying(true)
     setError(null)
     try {
-      const token = await verifyCode(email.trim(), purpose, code)
+      const token = await verifyCode(email.trim(), purpose, code, newSignup)
       onVerified(token)
     } catch (e) {
-      setError(getApiError(e).message ?? '인증번호가 맞지 않아요')
+      const { code: errorCode, message } = getApiError(e)
+      setError(message ?? '인증번호가 맞지 않아요')
+      if (
+        [
+          'EMAIL_DUPLICATED',
+          'EMAIL_NOT_FOUND',
+          'ACCOUNT_WITHDRAWN',
+          'SOCIAL_EMAIL_REGISTERED',
+          'RESTORE_EXPIRED',
+        ].includes(errorCode ?? '')
+      ) {
+        onSendError?.(errorCode, message)
+      }
     } finally {
       setVerifying(false)
     }
@@ -125,6 +137,15 @@ export function EmailCodeField({
             ? `재발송 (${resendWait}초 뒤)`
             : '인증번호 재발송'}
       </Button>
+      {sent && (
+        <p className="mt-2 text-small text-text-sub" role="status">
+          {purpose === 'SIGNUP'
+            ? '이메일을 확인하고 안내에 따라 가입을 진행해 주세요.'
+            : purpose === 'RESET'
+              ? '입력한 이메일로 비밀번호를 재설정할 수 있는 계정이 있다면 인증번호를 보내드립니다.'
+              : '입력한 이메일로 인증할 수 있는 계정이 있다면 인증번호를 보내드립니다.'}
+        </p>
+      )}
       {!emailOk && email.trim() && (
         <p className="mt-2 text-small text-text-sub">이메일 주소를 끝까지 입력해 주세요</p>
       )}
@@ -185,7 +206,11 @@ export function EmailCodeField({
             <div className="mt-2 rounded-input bg-bg px-4 py-3 text-small text-text-sub">
               <p>· 스팸 메일함을 확인해 주세요.</p>
               <p>· 이메일 주소에 오타가 없는지 확인해 주세요.</p>
+              <p>· 발송까지 최대 1분 정도 걸릴 수 있어요.</p>
               <p>· 30초가 지나면 [재발송]으로 다시 받을 수 있어요.</p>
+              {purpose === 'RESET' && (
+                <p>· 카카오·구글로 가입하셨다면 해당 서비스로 로그인해 주세요.</p>
+              )}
             </div>
           )}
         </>

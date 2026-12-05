@@ -30,19 +30,18 @@ class EmailVerificationServiceTest {
     private JwtProvider jwtProvider;
     private EmailVerificationService service;
     private EmailVerification saved;
+    private MemberService members;
 
     @BeforeEach
     void setUp() {
         repository = mock(EmailVerificationRepository.class);
         outbox = mock(EmailOutboxService.class);
         jwtProvider = mock(JwtProvider.class);
+        members = mock(MemberService.class);
+        when(members.canReceiveVerificationCode(anyString(), any())).thenReturn(true);
         service =
                 new EmailVerificationService(
-                        repository,
-                        new BCryptPasswordEncoder(),
-                        jwtProvider,
-                        outbox,
-                        mock(MemberService.class));
+                        repository, new BCryptPasswordEncoder(), jwtProvider, outbox, members);
         ReflectionTestUtils.setField(service, "devCodeEnabled", true);
         when(repository.save(any(EmailVerification.class)))
                 .thenAnswer(
@@ -71,13 +70,13 @@ class EmailVerificationServiceTest {
     @Test
     void 메일_서버가_있으면_메일로_보내고_화면에는_번호를_주지_않는다() {
         when(outbox.isMailConfigured()).thenReturn(true);
-        when(outbox.sendVerificationCodeNow(eq("test@email.com"), anyString())).thenReturn(true);
 
         SendCodeResponse res =
                 service.sendCode("test@email.com", VerificationPurpose.SIGNUP, false);
 
         assertThat(res.devCode()).isNull();
-        verify(outbox).sendVerificationCodeNow(eq("test@email.com"), anyString());
+        verify(outbox).enqueueVerificationCode(eq("test@email.com"), anyString(), any(), eq(true));
+        verify(outbox, never()).sendVerificationCodeNow(anyString(), anyString());
     }
 
     @Test
@@ -108,5 +107,61 @@ class EmailVerificationServiceTest {
                                 assertThat(e.getErrorCode())
                                         .isEqualTo(
                                                 com.gongbang.global.error.ErrorCode.CODE_EXPIRED));
+    }
+
+    @Test
+    void duplicateSignupIsDisclosedOnlyAfterCorrectCode() {
+        org.mockito.Mockito.doThrow(
+                        new com.gongbang.global.error.exception.BusinessException(
+                                com.gongbang.global.error.ErrorCode.EMAIL_DUPLICATED))
+                .when(members)
+                .checkEmailAvailableForSignup("test@email.com", false);
+        var response = service.sendCode("test@email.com", VerificationPurpose.SIGNUP, false);
+        verify(members, never())
+                .checkEmailAvailableForSignup(
+                        anyString(), org.mockito.ArgumentMatchers.anyBoolean());
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () ->
+                                service.verify(
+                                        "test@email.com",
+                                        VerificationPurpose.SIGNUP,
+                                        response.devCode()))
+                .isInstanceOfSatisfying(
+                        com.gongbang.global.error.exception.BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(
+                                                com.gongbang.global.error.ErrorCode
+                                                        .EMAIL_DUPLICATED));
+    }
+
+    @Test
+    void unknownResetHasSameResponseButNoDelivery() {
+        when(outbox.isMailConfigured()).thenReturn(true);
+        when(members.canReceiveVerificationCode("test@email.com", VerificationPurpose.RESET))
+                .thenReturn(false);
+        var response = service.sendCode("test@email.com", VerificationPurpose.RESET, false);
+        assertThat(response.devCode()).isNull();
+        assertThat(response.expiresAt()).isNotNull();
+        assertThat(response.resendAvailableAt()).isNotNull();
+        verify(outbox).enqueueVerificationCode(eq("test@email.com"), anyString(), any(), eq(false));
+        verify(outbox, never()).sendVerificationCodeNow(anyString(), anyString());
+    }
+
+    @Test
+    void wrongCodeDoesNotCheckOrRevealSignupStatus() {
+        var response = service.sendCode("test@email.com", VerificationPurpose.SIGNUP, false);
+        String wrong = response.devCode().equals("000000") ? "111111" : "000000";
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> service.verify("test@email.com", VerificationPurpose.SIGNUP, wrong))
+                .isInstanceOfSatisfying(
+                        com.gongbang.global.error.exception.BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(
+                                                com.gongbang.global.error.ErrorCode.CODE_MISMATCH));
+        verify(members, never())
+                .checkEmailAvailableForSignup(
+                        anyString(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 }

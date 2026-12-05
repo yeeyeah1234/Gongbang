@@ -68,20 +68,21 @@ class LoginExtraVerificationTest {
     }
 
     @Test
-    void 다섯번째실패는추가인증을요구한다() {
+    void 다섯번째실패는서버추가인증상태로전환하되응답은동일하다() {
         var member = failed(4);
-        expectError(null, ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+        expectError(null, ErrorCode.LOGIN_FAILED);
         assertThat(member.needsExtraVerification()).isTrue();
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.NullAndEmptySource
     @org.junit.jupiter.params.provider.ValueSource(strings = {" "})
-    void 새로연로그인에서도추가인증을다시요구한다(String token) {
+    void 새로연로그인에서도추가인증제한은유지하되실패응답은동일하다(String token) {
         var member = failed(5);
-        expectError(token, ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+        expectError(token, ErrorCode.LOGIN_FAILED);
         assertThat(member.getLoginFailCount()).isEqualTo(5);
-        verifyNoInteractions(verification, passwords);
+        verifyNoInteractions(verification);
+        verify(passwords).matches("password", "hash");
     }
 
     @Test
@@ -109,9 +110,41 @@ class LoginExtraVerificationTest {
     @Test
     void fifthFailureQueuesAlertOnlyOnceToStoredMember() {
         var member = failed(4);
-        expectError(null, ErrorCode.EXTRA_VERIFICATION_REQUIRED);
-        expectError(null, ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+        expectError(null, ErrorCode.LOGIN_FAILED);
+        expectError(null, ErrorCode.LOGIN_FAILED);
         verify(outbox, times(1)).enqueueLoginVerificationRequired(member);
         verifyNoMoreInteractions(outbox);
+    }
+
+    @Test
+    void correctPasswordStillRequiresEmailAfterFiveFailures() {
+        failed(5);
+        when(passwords.matches("password", "hash")).thenReturn(true);
+        expectError(null, ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+    }
+
+    @Test
+    void unknownEmailRunsPasswordHashCheckAndReturnsSameError() {
+        when(passwords.encode(anyString())).thenReturn("dummy-hash");
+        service.initializeDummyPassword();
+        expectError(null, ErrorCode.LOGIN_FAILED);
+        verify(passwords).matches("password", "dummy-hash");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 4, 5, 9, 10})
+    void passwordFailureDoesNotDiscloseCountOrLockState(int count) {
+        failed(count);
+        assertThatThrownBy(
+                        () ->
+                                service.login(
+                                        new LoginRequest("member@test.local", "wrong", false, null),
+                                        "127.0.0.1"))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> {
+                            assertThat(e.getErrorCode()).isEqualTo(ErrorCode.LOGIN_FAILED);
+                            assertThat(e.getMessage()).isEqualTo("이메일 또는 비밀번호를 확인해 주세요.");
+                        });
     }
 }

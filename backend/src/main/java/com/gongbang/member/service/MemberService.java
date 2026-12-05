@@ -180,8 +180,24 @@ public class MemberService {
 
     // ---------- AUTH ----------
 
-    /** AUTH-05 ⑥⑦ */
+    /** 인증 전 응답에는 사용하지 않고 내부 메일 발송 여부만 판단한다. */
     @Transactional(readOnly = true)
+    public boolean canReceiveVerificationCode(String email, VerificationPurpose purpose) {
+        if (purpose == VerificationPurpose.SIGNUP) return true;
+        return memberRepository
+                .findByEmail(email)
+                .filter(
+                        member -> {
+                            if (purpose == VerificationPurpose.RESTORE)
+                                return member.isWithdrawn()
+                                        && !member.restoreDeadline().isBefore(LocalDateTime.now());
+                            return member.isActive() && member.isEmailMember();
+                        })
+                .isPresent();
+    }
+
+    /** AUTH-05 ⑥⑦ */
+    @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
     public void checkEmailAvailableForSignup(String email, boolean newSignup) {
         memberRepository
                 .findByEmail(email)
@@ -201,12 +217,13 @@ public class MemberService {
                                         ErrorCode.SOCIAL_EMAIL_REGISTERED,
                                         provider + "로 가입된 이메일이에요. " + provider + "로 로그인해 주세요");
                             }
-                            throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
+                            throw new BusinessException(
+                                    ErrorCode.EMAIL_DUPLICATED, "이미 가입된 이메일입니다. 기존 계정으로 로그인해 주세요.");
                         });
     }
 
     /** 가입 외 용도(로그인 추가 인증·재설정·복원)는 가입된 이메일이어야 한다 (AUTH-02 ⑥) */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
     public void checkEmailRegistered(String email, VerificationPurpose purpose) {
         Member member =
                 memberRepository
@@ -227,6 +244,10 @@ public class MemberService {
         if (!member.isActive()) {
             throw new BusinessException(ErrorCode.EMAIL_NOT_FOUND);
         }
+        if (purpose == VerificationPurpose.RESET && !member.isEmailMember()) {
+            throw new BusinessException(
+                    ErrorCode.SOCIAL_EMAIL_REGISTERED, "카카오·구글로 가입하셨다면 해당 서비스로 로그인해 주세요.");
+        }
     }
 
     /** AUTH-06 ③ [중복 확인] */
@@ -246,7 +267,8 @@ public class MemberService {
         if (existing.isPresent()) {
             Member old = existing.get();
             if (!old.isWithdrawn()) {
-                throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
+                throw new BusinessException(
+                        ErrorCode.EMAIL_DUPLICATED, "이미 가입된 이메일입니다. 기존 계정으로 로그인해 주세요.");
             }
             // AUTH-05 ⑦ [새로 가입하기]: 이전 계정을 바로 완전 삭제하고 이어 간다
             eraseMember(old);
@@ -325,7 +347,8 @@ public class MemberService {
         String nickname = validateAvailableNickname(rawNickname);
         if (findBySocialId(loginType, providerId).isPresent()
                 || memberRepository.findByEmail(email).isPresent()) {
-            throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
+            throw new BusinessException(
+                    ErrorCode.EMAIL_DUPLICATED, "이미 가입된 이메일입니다. 기존 계정으로 로그인해 주세요.");
         }
         if (memberRepository.existsByNickname(nickname)) {
             throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);

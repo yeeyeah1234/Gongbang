@@ -49,13 +49,6 @@ public class EmailVerificationService {
             String rawEmail, VerificationPurpose purpose, boolean newSignup) {
         String email = normalize(rawEmail);
         LocalDateTime now = LocalDateTime.now();
-        if (purpose == VerificationPurpose.SIGNUP) {
-            // AUTH-05 ⑥⑦: 이미 가입·탈퇴 신청한 이메일 안내
-            memberService.checkEmailAvailableForSignup(email, newSignup);
-        } else {
-            memberService.checkEmailRegistered(email, purpose);
-        }
-
         long sentInHour =
                 verificationRepository.countByEmailAndPurposeAndCreatedAtAfter(
                         email, purpose, now.minusHours(1));
@@ -86,17 +79,24 @@ public class EmailVerificationService {
             // 로컬 개발: 메일 서버가 없으면 메일 대신 화면에 인증번호를 보여 준다 (배포 때는 MAIL_DEV_CODE=false)
             return new SendCodeResponse(verification.getExpiresAt(), resendAt, code);
         }
-        // 인증번호는 3분짜리라 대기열에 넣고 바로 보낸다. 실패하면 AUTH-05 ④ 문구
-        boolean sent = emailOutboxService.sendVerificationCodeNow(email, code);
-        if (!sent) {
+        if (!emailOutboxService.isMailConfigured()) {
             throw new BusinessException(ErrorCode.MAIL_SEND_FAILED);
         }
+        // 응답은 가입 여부와 무관하다. SMTP 결과·소요 시간도 요청 응답에 노출하지 않는다.
+        boolean eligible = memberService.canReceiveVerificationCode(email, purpose);
+        emailOutboxService.enqueueVerificationCode(email, code, now, eligible);
         return new SendCodeResponse(verification.getExpiresAt(), resendAt, null);
     }
 
     /** 맞으면 다음 단계에 쓸 verificationToken (가입 30분, 나머지 10분) */
     @Transactional(noRollbackFor = BusinessException.class)
     public String verify(String rawEmail, VerificationPurpose purpose, String code) {
+        return verify(rawEmail, purpose, code, false);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public String verify(
+            String rawEmail, VerificationPurpose purpose, String code, boolean newSignup) {
         String email = normalize(rawEmail);
         LocalDateTime now = LocalDateTime.now();
         EmailVerification verification =
@@ -117,6 +117,10 @@ public class EmailVerificationService {
             throw new BusinessException(
                     ErrorCode.CODE_MISMATCH, "인증번호가 맞지 않아요 (남은 횟수 " + remaining + "번)");
         }
+        // 가입 여부·가입 방식·탈퇴 상태는 이메일 인증번호를 맞힌 사람에게만 안내한다.
+        if (purpose == VerificationPurpose.SIGNUP)
+            memberService.checkEmailAvailableForSignup(email, newSignup);
+        else memberService.checkEmailRegistered(email, purpose);
         verification.verify(now);
         return jwtProvider.createPurposeToken(
                 TOKEN_PREFIX + purpose.name(),
@@ -139,6 +143,6 @@ public class EmailVerificationService {
     }
 
     public static String normalize(String email) {
-        return email == null ? null : email.trim().toLowerCase();
+        return email == null ? null : email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

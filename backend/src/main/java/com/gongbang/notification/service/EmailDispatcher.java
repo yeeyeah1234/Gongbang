@@ -125,6 +125,11 @@ public class EmailDispatcher {
     /** 한 통 보내고 상태를 바꾼다. 성공하면 true */
     public boolean dispatch(EmailOutbox mail) {
         LocalDateTime now = LocalDateTime.now();
+        if ("VERIFICATION_CODE".equals(mail.getMailType())
+                && !mail.getScheduledAt().plusMinutes(3).isAfter(now)) {
+            mail.cancel();
+            return false;
+        }
         JavaMailSender sender = mailSender.getIfAvailable();
         if (!isMailConfigured()) {
             // AUTH-05 ④: 메일을 보낼 수 없으면 보낸 척하지 않고 실패로 둔다 → 화면에 「메일을 보내지 못했어요」

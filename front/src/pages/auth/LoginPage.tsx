@@ -35,7 +35,6 @@ export default function LoginPage() {
       : null,
   )
   const [failCount, setFailCount] = useState(0)
-  const [notRegistered, setNotRegistered] = useState(false)
   // ③ 5번 틀리면 추가 인증 (Figma 01-2)
   const [extraRequired, setExtraRequired] = useState(false)
   const [extraToken, setExtraToken] = useState<string | null>(null)
@@ -51,7 +50,7 @@ export default function LoginPage() {
     setPassword('')
     setError(null)
     setLocked(null)
-    setNotRegistered(false)
+    setFailCount(0)
   }
 
   const handleSubmit = async (event: FormEvent) => {
@@ -60,7 +59,6 @@ export default function LoginPage() {
     if (!email.trim() || !password) return
     setLoading(true)
     setError(null)
-    setNotRegistered(false)
     try {
       const res = await login({
         email: email.trim(),
@@ -75,18 +73,19 @@ export default function LoginPage() {
     } catch (e) {
       const { code, message } = getApiError(e)
       switch (code) {
+        case 'EMAIL_NOT_FOUND': // 구버전 서버와 함께 배포되어도 가입 여부를 노출하지 않는다.
         case 'LOGIN_FAILED': {
-          setExtraRequired(false)
+          const nextFailCount = failCount + 1
+          setFailCount(nextFailCount)
+          if (extraToken) {
+            setError('이메일 또는 비밀번호를 확인해 주세요.')
+            break
+          }
           setExtraToken(null)
-          setError(message)
-          const match = message?.match(/(\d)번\)/)
-          setFailCount(match ? Number(match[1]) : failCount + 1)
+          setExtraRequired(nextFailCount >= 5)
+          setError(nextFailCount >= 5 ? null : '이메일 또는 비밀번호를 확인해 주세요.')
           break
         }
-        case 'EMAIL_NOT_FOUND':
-          setNotRegistered(true)
-          setError(message ?? '가입되지 않은 이메일이에요')
-          break
         case 'EXTRA_VERIFICATION_REQUIRED':
           setExtraRequired(true)
           setExtraToken(null)
@@ -130,9 +129,11 @@ export default function LoginPage() {
       )}
       {extraRequired && (
         <div className="mb-6 rounded-input border border-danger bg-danger-soft px-4 py-3">
-          <p className="text-small font-bold text-danger">비밀번호를 5회 이상 잘못 입력했어요</p>
+          <p className="text-small font-bold text-danger">
+            로그인 시도가 반복되어 이메일 인증이 필요해요
+          </p>
           <p className="mt-1 text-caption text-text-sub">
-            가입한 이메일로 인증한 뒤 비밀번호를 다시 입력해 주세요.
+            입력한 이메일로 인증한 뒤 비밀번호를 다시 입력해 주세요.
           </p>
         </div>
       )}
@@ -153,7 +154,12 @@ export default function LoginPage() {
           autoComplete="email"
           placeholder="example@email.com"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            setFailCount(0)
+            setError(null)
+            setLocked(null)
+          }}
           disabled={extraRequired || loading}
         />
         <PasswordInput
@@ -165,12 +171,6 @@ export default function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           errorText={error ?? undefined}
         />
-
-        {notRegistered && (
-          <Link to="/signup" className="-mt-4 text-small font-bold text-primary">
-            회원가입 하러 가기
-          </Link>
-        )}
 
         {extraRequired && (
           <div>
