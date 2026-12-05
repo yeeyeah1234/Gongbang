@@ -37,8 +37,13 @@ public class TermsAgreement {
     @Column(name = "agreed", nullable = false)
     private boolean agreed;
 
-    @Column(name = "agreed_at", insertable = false, updatable = false)
+    @Column(name = "agreed_at", insertable = false)
     private LocalDateTime agreedAt;
+
+    public void changeConsent(boolean agreed) {
+        this.agreed = agreed;
+        this.agreedAt = LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"));
+    }
 
     public TermsAgreement(Long memberId, TermsType termsType, String termsVersion, boolean agreed) {
         this.memberId = memberId;
