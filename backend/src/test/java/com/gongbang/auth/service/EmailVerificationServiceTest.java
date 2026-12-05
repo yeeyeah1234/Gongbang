@@ -90,4 +90,23 @@ class EmailVerificationServiceTest {
                         () -> service.sendCode("test@email.com", VerificationPurpose.SIGNUP, false))
                 .isInstanceOf(com.gongbang.global.error.exception.BusinessException.class);
     }
+
+    @Test
+    void verifiedCodeCannotIssueAnotherToken() {
+        when(outbox.isMailConfigured()).thenReturn(false);
+        var response = service.sendCode("test@email.com", VerificationPurpose.LOGIN, false);
+        service.verify("test@email.com", VerificationPurpose.LOGIN, response.devCode());
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () ->
+                                service.verify(
+                                        "test@email.com",
+                                        VerificationPurpose.LOGIN,
+                                        response.devCode()))
+                .isInstanceOfSatisfying(
+                        com.gongbang.global.error.exception.BusinessException.class,
+                        e ->
+                                assertThat(e.getErrorCode())
+                                        .isEqualTo(
+                                                com.gongbang.global.error.ErrorCode.CODE_EXPIRED));
+    }
 }

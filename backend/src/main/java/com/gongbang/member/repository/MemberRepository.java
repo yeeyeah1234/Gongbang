@@ -28,6 +28,11 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     Optional<Member> findByEmail(String email);
 
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select m from Member m where m.email = :email")
+    Optional<Member> findByEmailForUpdate(@Param("email") String email);
+
     List<Member> findByRoleAndStatus(MemberRole role, MemberStatus status);
 
     @Query(

@@ -12,6 +12,8 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
     long countByEmailAndPurposeAndCreatedAtAfter(
             String email, VerificationPurpose purpose, LocalDateTime after);
 
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     Optional<EmailVerification> findTopByEmailAndPurposeOrderByIdDesc(
             String email, VerificationPurpose purpose);
 }

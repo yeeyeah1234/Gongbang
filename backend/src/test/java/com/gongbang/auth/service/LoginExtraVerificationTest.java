@@ -22,6 +22,7 @@ class LoginExtraVerificationTest {
     MemberService members = mock(MemberService.class);
     EmailVerificationService verification = mock(EmailVerificationService.class);
     PasswordEncoder passwords = mock(PasswordEncoder.class);
+    EmailOutboxService outbox = mock(EmailOutboxService.class);
     AuthService service =
             new AuthService(
                     members,
@@ -30,13 +31,13 @@ class LoginExtraVerificationTest {
                     mock(JwtProvider.class),
                     passwords,
                     mock(RateLimiter.class),
-                    mock(EmailOutboxService.class),
+                    outbox,
                     mock(NotificationService.class));
 
     Member failed(int count) {
         var member = Member.createEmailMember("member@test.local", "hash", "회원");
         for (int i = 0; i < count; i++) member.increaseLoginFail(LocalDateTime.now());
-        when(members.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(members.findByEmailForUpdate(member.getEmail())).thenReturn(Optional.of(member));
         return member;
     }
 
@@ -103,5 +104,14 @@ class LoginExtraVerificationTest {
         expectError("renewed", ErrorCode.LOGIN_FAILED);
         verify(passwords).matches("password", "hash");
         assertThat(member.needsExtraVerification()).isFalse();
+    }
+
+    @Test
+    void fifthFailureQueuesAlertOnlyOnceToStoredMember() {
+        var member = failed(4);
+        expectError(null, ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+        expectError(null, ErrorCode.EXTRA_VERIFICATION_REQUIRED);
+        verify(outbox, times(1)).enqueueLoginVerificationRequired(member);
+        verifyNoMoreInteractions(outbox);
     }
 }

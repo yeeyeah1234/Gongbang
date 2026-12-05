@@ -91,7 +91,7 @@ public class AuthService {
         // ② 가입되지 않은 이메일은 횟수를 세지 않는다
         Member member =
                 memberService
-                        .findByEmail(email)
+                        .findByEmailForUpdate(email)
                         .orElseThrow(() -> new BusinessException(ErrorCode.EMAIL_NOT_FOUND));
         checkWithdrawn(member);
         if (!member.isActive() || !member.isEmailMember()) {
@@ -127,6 +127,7 @@ public class AuthService {
                                 + " 이후 다시 시도해 주세요)");
             }
             if (member.needsExtraVerification()) {
+                emailOutboxService.enqueueLoginVerificationRequired(member);
                 throw new BusinessException(ErrorCode.EXTRA_VERIFICATION_REQUIRED);
             }
             int shown =
@@ -186,7 +187,7 @@ public class AuthService {
                         verificationToken, VerificationPurpose.RESET, rawEmail);
         Member member =
                 memberService
-                        .findByEmail(email)
+                        .findByEmailForUpdate(email)
                         .orElseThrow(() -> new BusinessException(ErrorCode.EMAIL_NOT_FOUND));
         PasswordPolicy.validate(newPassword);
         if (passwordEncoder.matches(newPassword, member.getPasswordHash())) {

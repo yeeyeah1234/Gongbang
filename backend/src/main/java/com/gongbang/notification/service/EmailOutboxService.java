@@ -73,6 +73,23 @@ public class EmailOutboxService {
                         + frontBaseUrl);
     }
 
+    /** AUTH-01 ③: 다섯 번째 실패에만 등록된 이메일로 본인 확인 안내를 예약한다. */
+    public void enqueueLoginVerificationRequired(Member member) {
+        security(
+                member,
+                "LOGIN_VERIFICATION_REQUIRED",
+                "[공방] 로그인 시도를 확인해 주세요",
+                "계정의 비밀번호가 5회 잘못 입력되어 추가 이메일 인증이 필요해요.\n"
+                        + "본인이 로그인하려고 시도하셨나요? 이 메일은 로그인 성공 안내가 아닙니다.\n"
+                        + "본인이 시도했다면 로그인 화면에서 등록된 이메일로 받은 인증번호를 입력한 뒤 비밀번호를 다시 입력해 주세요.\n"
+                        + "로그인: "
+                        + frontBaseUrl
+                        + "/login\n"
+                        + "본인이 아니라면 비밀번호를 변경해 주세요: "
+                        + frontBaseUrl
+                        + "/find-password");
+    }
+
     /** AUTH-01 ④ */
     public void enqueueLoginLocked(Member member) {
         security(

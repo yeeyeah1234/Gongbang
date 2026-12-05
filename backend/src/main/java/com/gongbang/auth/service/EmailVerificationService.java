@@ -106,7 +106,7 @@ public class EmailVerificationService {
         if (verification.isLocked()) {
             throw new BusinessException(ErrorCode.CODE_LOCKED);
         }
-        if (verification.isExpired(now)) {
+        if (verification.isExpired(now) || verification.getVerifiedAt() != null) {
             throw new BusinessException(ErrorCode.CODE_EXPIRED);
         }
         if (code == null || !passwordEncoder.matches(code, verification.getCodeHash())) {
