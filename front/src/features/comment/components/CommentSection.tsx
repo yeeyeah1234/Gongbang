@@ -15,7 +15,7 @@ import {
   useUpdateCommentMutation,
 } from '../hooks'
 import type { CommentItem, CommentTargetKind } from '../types'
-import { clampCodePoints, countCodePoints } from '../../../lib/textLength'
+import { countCodePoints } from '../../../lib/textLength'
 
 const MAX_COMMENT_LENGTH = 500
 
@@ -315,7 +315,7 @@ export function CommentSection({
               onChange={(event) =>
                 setEditDraft({
                   ...editDraft,
-                  content: clampCodePoints(event.target.value, MAX_COMMENT_LENGTH),
+                  content: event.target.value,
                 })
               }
               rows={3}
@@ -399,9 +399,7 @@ export function CommentSection({
           <>
             <textarea
               value={newContent}
-              onChange={(event) =>
-                setNewContent(clampCodePoints(event.target.value, MAX_COMMENT_LENGTH))
-              }
+              onChange={(event) => setNewContent(event.target.value)}
               rows={3}
               placeholder="댓글을 입력해 주세요 (최대 500자)"
               aria-label="댓글 입력"
@@ -516,7 +514,7 @@ export function CommentSection({
                       onChange={(event) =>
                         setReplyDraft({
                           ...replyDraft,
-                          content: clampCodePoints(event.target.value, MAX_COMMENT_LENGTH),
+                          content: event.target.value,
                         })
                       }
                       rows={3}

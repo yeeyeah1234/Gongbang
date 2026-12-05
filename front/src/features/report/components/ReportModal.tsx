@@ -3,7 +3,7 @@ import { getErrorMessage } from '../../../api/errors'
 import { ChevronDownIcon, CloseIcon } from '../../../components/icons/Icons'
 import { useCreateReportMutation } from '../hooks'
 import { REPORT_REASON_OPTIONS, type ReportReasonCode, type ReportTargetType } from '../types'
-import { clampCodePoints, countCodePoints } from '../../../lib/textLength'
+import { countCodePoints } from '../../../lib/textLength'
 
 interface ReportModalProps {
   open: boolean
@@ -78,6 +78,7 @@ export function ReportModal({
     REPORT_REASON_OPTIONS.find((option) => option.code === reasonCode)?.label ?? ''
 
   const handleConfirm = () => {
+    if (countCodePoints(detail) > 500) return
     if (!reasonCode) {
       setError('신고사유를 선택해 주세요')
       return
@@ -200,7 +201,7 @@ export function ReportModal({
 
           <button
             type="button"
-            disabled={reportMutation.isPending}
+            disabled={reportMutation.isPending || countCodePoints(detail) > 500}
             onClick={handleConfirm}
             className="h-[40px] w-[98px] shrink-0 cursor-pointer rounded-[8px] border border-line-strong bg-surface-sub text-[13px] leading-[16px] font-bold text-text transition-colors hover:bg-divider disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -217,7 +218,7 @@ export function ReportModal({
               disabled={reportMutation.isPending}
               placeholder="신고 사항을 구체적으로 입력해 주세요 (선택)"
               value={detail}
-              onChange={(event) => setDetail(clampCodePoints(event.target.value, 500))}
+              onChange={(event) => setDetail(event.target.value)}
               className="w-full resize-none rounded-[8px] border border-line-strong bg-surface-sub px-[14px] py-2.5 text-[13px] leading-[18px] text-text placeholder:text-text-sub focus:border-primary focus:outline-none disabled:opacity-50"
             />
             <div className="mt-1 flex justify-end">
