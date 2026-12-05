@@ -1063,6 +1063,14 @@ function ContestForm({ item, act }: { item: AdminItem; act: Act }) {
       }}
     >
       <h2 className={adminSectionTitle}>공모전 수정 · 영향 팀 확인</h2>
+      <div className="rounded-input border border-line bg-bg p-4 text-small text-text-sub">
+        <p className="font-bold text-text">정기 수집 시 수정 내용이 바뀔 수 있습니다.</p>
+        <p className="mt-2">
+          여기서 수정한 제목·접수 마감일·카테고리는 다음 정기 수집에서 원본 사이트의 정보로 덮어써질
+          수 있습니다. 마감일이 다시 변경되면 연결된 팀의 일정과 워크스페이스 종료 기준일에도 영향을
+          줍니다.
+        </p>
+      </div>
       <Field label="제목">
         <input
           required
