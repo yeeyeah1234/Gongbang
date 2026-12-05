@@ -19,6 +19,8 @@ public class AdminActivityQueryService {
     private final MemberService members;
     private final AdminActivityTargetService targets;
 
+    private final com.gongbang.member.service.SeniorAdminAccessService seniorAccess;
+
     public record Item(
             Long id,
             Long actorId,
@@ -28,7 +30,8 @@ public class AdminActivityQueryService {
             Long targetId,
             String targetLabel,
             String reason,
-            LocalDateTime createdAt) {}
+            LocalDateTime createdAt,
+            boolean seniorOnly) {}
 
     @Transactional(readOnly = true)
     public Page<Item> list(Long actor, String action, int page) {
@@ -38,9 +41,10 @@ public class AdminActivityQueryService {
                 PageRequest.of(
                         page, 20, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         var rows =
-                action.isBlank()
-                        ? repository.findAll(pageable)
-                        : repository.findByAction(action, pageable);
+                repository.findVisible(
+                        seniorAccess.isSeniorAdmin(actor),
+                        action.isBlank() ? "" : action,
+                        pageable);
         var labels = targets.labels(actor, rows.getContent());
         return rows.map(
                 r ->
@@ -53,7 +57,8 @@ public class AdminActivityQueryService {
                                 r.getTargetId(),
                                 labels.get(r.getTargetType() + ":" + r.getTargetId()),
                                 r.getReason(),
-                                r.getCreatedAt()));
+                                r.getCreatedAt(),
+                                r.isSeniorOnly()));
     }
 
     public AdminActivityTargetService.Detail target(Long actor, Long id) {
@@ -62,6 +67,8 @@ public class AdminActivityQueryService {
                 repository
                         .findById(id)
                         .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (row.isSeniorOnly() && !seniorAccess.isSeniorAdmin(actor))
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         return targets.detail(actor, row.getTargetType(), row.getTargetId());
     }
 }

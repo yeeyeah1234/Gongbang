@@ -12,8 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminActivityWriter {
     private final AdminActivityRepository repository;
 
+    private final com.gongbang.member.service.SeniorAdminAccessService seniorAccess;
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(Long actor, String action, String type, Long target, String reason) {
-        repository.save(new AdminActivity(actor, action, type, target, reason));
+        var activity = new AdminActivity(actor, action, type, target, reason);
+        if (seniorAccess.isSeniorAdmin(actor)) activity.restrictToSeniorAdmins();
+        repository.save(activity);
     }
 }

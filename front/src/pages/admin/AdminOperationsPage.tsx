@@ -628,7 +628,7 @@ function MemberDetail({ item, act }: { item: AdminItem; act: Act }) {
           <Info label="이메일">{item.email}</Info>
           <Info label="닉네임">{item.nickname}</Info>
           <Info label="계정 상태">{labels[item.status ?? '']}</Info>
-          <Info label="권한">{labels[item.role ?? '']}</Info>
+          <Info label="권한">{item.seniorAdmin ? '총관리자' : labels[item.role ?? '']}</Info>
           <Info label="로그인 실패">{item.loginFailCount}회</Info>
           <Info label="잠금 종료">
             <Stamp value={item.lockedUntil} />
@@ -677,8 +677,12 @@ function MemberDetail({ item, act }: { item: AdminItem; act: Act }) {
       </div>
       <ActionForm
         title="계정 제재 · 이용 정지 관리"
-        disabled={item.status !== 'ACTIVE' || item.role === 'ADMIN'}
-        actions={['WARN', 'SUSPEND', 'SUSPEND_PERMANENT', 'UNSUSPEND', 'REQUIRE_NICKNAME']}
+        disabled={item.status !== 'ACTIVE' || (item.role === 'ADMIN' && !item.canUnsuspendAdmin)}
+        actions={
+          item.role === 'ADMIN'
+            ? ['UNSUSPEND']
+            : ['WARN', 'SUSPEND', 'SUSPEND_PERMANENT', 'UNSUSPEND', 'REQUIRE_NICKNAME']
+        }
         onAction={(body) =>
           act({
             label: '회원 조치 적용',

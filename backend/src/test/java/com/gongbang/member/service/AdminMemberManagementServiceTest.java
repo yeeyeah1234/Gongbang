@@ -16,6 +16,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class AdminMemberManagementServiceTest {
     final MemberRepository repository = mock(MemberRepository.class);
     final AdminMemberService access = mock(AdminMemberService.class);
+    final SeniorAdminAccessService seniorAccess = mock(SeniorAdminAccessService.class);
     final NotificationService notifications = mock(NotificationService.class);
     final AdminMemberManagementService service =
             new AdminMemberManagementService(
@@ -24,7 +25,8 @@ class AdminMemberManagementServiceTest {
                     access,
                     notifications,
                     mock(EntityManager.class),
-                    mock(com.gongbang.auth.service.AuthService.class));
+                    mock(com.gongbang.auth.service.AuthService.class),
+                    seniorAccess);
 
     Member target() {
         var m = Member.createEmailMember("member@example.com", "hash", "회원");
@@ -141,5 +143,56 @@ class AdminMemberManagementServiceTest {
                 new AdminMemberManagementService.Action("REQUIRE_NICKNAME", "reason", null));
         verify(repository).blockNickname(m.getNickname());
         assertThat(m.isNicknameChangeRequired()).isTrue();
+    }
+
+    @Test
+    void seniorCanUnsuspendButCannotUnlockOrSanctionAdmin() {
+        var m = target();
+        m.grantAdmin();
+        m.moderate("SUSPEND", "reason", LocalDateTime.now().plusDays(2), 3L, LocalDateTime.now());
+        for (int i = 0; i < 10; i++) m.increaseLoginFail(LocalDateTime.now());
+        when(seniorAccess.isSeniorAdmin(1L)).thenReturn(true);
+        service.act(1L, 2L, new AdminMemberManagementService.Action("UNSUSPEND", "reviewed", null));
+        assertThat(m.isSuspended()).isFalse();
+        assertThat(m.getLockedUntil()).isNotNull();
+        assertThat(m.getLoginFailCount()).isEqualTo(10);
+        for (String action : java.util.List.of("UNLOCK", "WARN", "SUSPEND", "GRANT_ADMIN")) {
+            assertThatThrownBy(
+                            () ->
+                                    service.act(
+                                            1L,
+                                            2L,
+                                            new AdminMemberManagementService.Action(
+                                                    action,
+                                                    "reason",
+                                                    LocalDateTime.now().plusDays(2))))
+                    .isInstanceOf(BusinessException.class);
+        }
+    }
+
+    @Test
+    void generalCannotUnsuspendAdminAndSeniorCannotUnsuspendSelf() {
+        var m = target();
+        m.grantAdmin();
+        m.moderate("SUSPEND", "reason", LocalDateTime.now().plusDays(2), 3L, LocalDateTime.now());
+        assertThatThrownBy(
+                        () ->
+                                service.act(
+                                        1L,
+                                        2L,
+                                        new AdminMemberManagementService.Action(
+                                                "UNSUSPEND", "reason", null)))
+                .isInstanceOf(BusinessException.class);
+        when(seniorAccess.isSeniorAdmin(2L)).thenReturn(true);
+        assertThatThrownBy(
+                        () ->
+                                service.act(
+                                        2L,
+                                        2L,
+                                        new AdminMemberManagementService.Action(
+                                                "UNSUSPEND", "reason", null)))
+                .isInstanceOf(BusinessException.class);
+        assertThat(m.isSuspended()).isTrue();
+        verifyNoInteractions(notifications);
     }
 }

@@ -30,6 +30,13 @@ public class AdminActivity {
     @Column(length = 200)
     private String reason;
 
+    @Column(name = "senior_only", nullable = false)
+    private boolean seniorOnly;
+
+    public void restrictToSeniorAdmins() {
+        seniorOnly = true;
+    }
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
