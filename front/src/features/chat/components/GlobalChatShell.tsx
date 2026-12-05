@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { useIsLoggedIn, useLoginMember } from '../../auth/store'
 import { useFloatingChatStore } from '../floatingStore'
@@ -16,6 +16,33 @@ const EXCLUDED_PATH_PREFIXES = [
   '/mypage/nickname',
 ]
 
+const MOBILE_BOTTOM_BAR_SELECTOR = '.fixed.inset-x-0.bottom-0'
+
+function subscribeMobileBottomBar(onStoreChange: () => void) {
+  if (typeof document === 'undefined' || !document.body) {
+    return () => {}
+  }
+  const observer = new MutationObserver(() => {
+    onStoreChange()
+  })
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class'],
+  })
+  return () => observer.disconnect()
+}
+
+function getMobileBottomBarSnapshot(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.querySelector(MOBILE_BOTTOM_BAR_SELECTOR) !== null
+}
+
+function useHasMobileBottomBar(): boolean {
+  return useSyncExternalStore(subscribeMobileBottomBar, getMobileBottomBarSnapshot, () => false)
+}
+
 function GlobalChatLayer({
   myMemberId,
   currentWorkspaceTeamId,
@@ -32,6 +59,7 @@ function GlobalChatLayer({
     enabled: true,
     chatUiEnabled: showChat,
   })
+  const hasMobileBottomBar = useHasMobileBottomBar()
 
   // 관리자 화면에서도 개인 이벤트 구독은 유지하고 채팅 UI만 숨긴다.
   if (!showChat) return null
@@ -44,8 +72,9 @@ function GlobalChatLayer({
         sendRoomMessage={realtime.sendRoomMessage}
         currentWorkspaceTeamId={currentWorkspaceTeamId}
         hideLauncher={hideLauncher}
+        hasMobileBottomBar={hasMobileBottomBar}
       />
-      <ChatToastStack />
+      <ChatToastStack hasMobileBottomBar={hasMobileBottomBar} />
     </>
   )
 }

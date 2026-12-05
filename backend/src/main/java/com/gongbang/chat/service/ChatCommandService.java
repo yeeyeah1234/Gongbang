@@ -21,6 +21,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** NET-04·NET-05 채팅방 열기 및 읽음 처리 커맨드 서비스. */
@@ -37,7 +38,7 @@ public class ChatCommandService {
     private final ApplicationEventPublisher eventPublisher;
 
     /** NET-04 팀 내 1:1 채팅방을 열거나 기존 방 ID를 반환한다. */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DirectChatCreateResponse openOrCreateDirectRoom(
             Long teamId, Long myMemberId, Long targetMemberId) {
         if (myMemberId.equals(targetMemberId)) {
@@ -50,17 +51,26 @@ public class ChatCommandService {
         }
 
         String roomKey = ChatRoom.directRoomKey(teamId, myMemberId, targetMemberId);
+        LocalDateTime now = LocalDateTime.now();
         ChatRoom room =
                 chatRoomRepository
                         .findByRoomKey(roomKey)
                         .orElseGet(
-                                () ->
-                                        chatRoomRepository.save(
-                                                ChatRoom.create(
-                                                        teamId, ChatRoomType.DIRECT, roomKey)));
+                                () -> {
+                                    chatRoomRepository.insertIgnore(
+                                            teamId, ChatRoomType.DIRECT.name(), roomKey, now);
+                                    return chatRoomRepository
+                                            .findByRoomKey(roomKey)
+                                            .orElseThrow(
+                                                    () ->
+                                                            new BusinessException(
+                                                                    ErrorCode.CHAT_ROOM_NOT_FOUND));
+                                });
 
-        ensureParticipant(room.getId(), myMemberId);
-        ensureParticipant(room.getId(), targetMemberId);
+        long firstParticipant = Math.min(myMemberId, targetMemberId);
+        long secondParticipant = Math.max(myMemberId, targetMemberId);
+        ensureParticipant(room.getId(), firstParticipant, now);
+        ensureParticipant(room.getId(), secondParticipant, now);
         return new DirectChatCreateResponse(room.getId());
     }
 
@@ -105,9 +115,9 @@ public class ChatCommandService {
                         room.getTeamId(), roomId, memberId, lastMessageInfo, updatedAt));
     }
 
-    private void ensureParticipant(Long roomId, Long memberId) {
+    private void ensureParticipant(Long roomId, Long memberId, LocalDateTime now) {
         if (!chatRoomMemberRepository.existsByIdChatRoomIdAndIdMemberId(roomId, memberId)) {
-            chatRoomMemberRepository.save(ChatRoomMember.create(roomId, memberId));
+            chatRoomMemberRepository.insertIgnore(roomId, memberId, now);
         }
     }
 }

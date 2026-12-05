@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -62,6 +63,30 @@ public class ChatRoom {
     /** 새 채팅방을 생성한다. */
     public static ChatRoom create(Long teamId, ChatRoomType type, String roomKey) {
         return new ChatRoom(teamId, type, roomKey);
+    }
+
+    /** 1:1 채팅방 키(`D:{teamId}:{작은ID}:{큰ID}`)에서 내 회원 ID가 아닌 상대방 회원 ID를 추출한다. */
+    public Optional<Long> extractDirectPartnerId(Long myMemberId) {
+        if (type != ChatRoomType.DIRECT || myMemberId == null || roomKey == null) {
+            return Optional.empty();
+        }
+        String[] parts = roomKey.split(":");
+        if (parts.length != 4 || !"D".equals(parts[0])) {
+            return Optional.empty();
+        }
+        try {
+            long firstId = Long.parseLong(parts[2]);
+            long secondId = Long.parseLong(parts[3]);
+            if (firstId == myMemberId) {
+                return Optional.of(secondId);
+            }
+            if (secondId == myMemberId) {
+                return Optional.of(firstId);
+            }
+            return Optional.empty();
+        } catch (NumberFormatException ignored) {
+            return Optional.empty();
+        }
     }
 
     /** 마지막 메시지 전송 시각을 갱신한다. */

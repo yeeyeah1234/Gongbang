@@ -111,7 +111,7 @@ function ChatToastCard({ toast, onOpen, onDismiss }: ToastCardProps) {
 }
 
 /** 카카오톡 스타일 실시간 채팅 알림 스택 */
-export function ChatToastStack() {
+export function ChatToastStack({ hasMobileBottomBar = false }: { hasMobileBottomBar?: boolean }) {
   const toasts = useFloatingChatStore((s) => s.toasts)
   const isMessengerOpen = useFloatingChatStore((s) => s.isOpen)
   const openRoom = useFloatingChatStore((s) => s.openRoom)
@@ -131,7 +131,12 @@ export function ChatToastStack() {
       className={
         isMessengerOpen
           ? 'pointer-events-none fixed top-20 right-4 z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col gap-2.5 sm:right-6 lg:top-auto lg:right-[430px] lg:bottom-6 lg:flex-col-reverse'
-          : 'pointer-events-none fixed right-4 bottom-[88px] z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2.5 sm:right-6'
+          : [
+              'pointer-events-none fixed right-4 bottom-[88px] z-40 flex w-[340px] max-w-[calc(100vw-32px)] flex-col-reverse gap-2.5 sm:right-6',
+              hasMobileBottomBar && 'max-md:bottom-[152px]',
+            ]
+              .filter(Boolean)
+              .join(' ')
       }
     >
       {toasts.map((toast) => (
