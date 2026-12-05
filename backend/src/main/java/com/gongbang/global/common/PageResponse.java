@@ -6,7 +6,7 @@ import java.util.List;
 public record PageResponse<T>(List<T> items, int page, int size, long totalCount, boolean hasNext) {
 
     public static <T> PageResponse<T> of(List<T> items, int page, int size, long totalCount) {
-        boolean hasNext = (long) (page + 1) * size < totalCount;
+        boolean hasNext = ((long) page + 1) * size < totalCount;
         return new PageResponse<>(items, page, size, totalCount, hasNext);
     }
 }
