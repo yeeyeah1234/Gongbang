@@ -92,6 +92,16 @@ public class ServiceNoticeService {
     public Long create(LoginMember admin, ServiceNoticeRequest request) {
         checkAdmin(admin);
         validateEmailRequest(request);
+        LocalDateTime requestedAt = LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"));
+        repository.lockCreation();
+        var duplicate =
+                repository.findRecentDuplicate(
+                        request.title().trim(),
+                        request.content().trim(),
+                        request.policyChange(),
+                        request.sendEmail(),
+                        requestedAt.minusMinutes(1));
+        if (duplicate.isPresent()) return duplicate.get();
         ServiceNotice notice =
                 repository.save(
                         new ServiceNotice(

@@ -1,5 +1,5 @@
 import { MobileActionBar } from '../../components/layout/MobileActionBar'
-import { useEffect, useState, type ReactNode, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from 'react-router'
 import { isAxiosError } from 'axios'
@@ -119,6 +119,7 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)
   const [confirmation, setConfirmation] = useState<Command | null>(null)
+  const submitting = useRef(false)
   const [feedback, setFeedback] = useState('')
   useEffect(() => {
     document.title = `${titles[kind]} | 공방`
@@ -137,11 +138,15 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
       setFeedback('처리 결과가 저장되었습니다.')
       await client.invalidateQueries({ queryKey: ['admin'] })
     },
+    onSettled: () => {
+      submitting.current = false
+    },
   })
   const selected =
     query.data?.content.find((item) => item.id === selectedId) ??
     (isWide && kind !== 'contests' ? query.data?.content[0] : undefined)
   function act(command: Command) {
+    if (submitting.current) return
     mutation.reset()
     setFeedback('')
     setConfirmation({
@@ -490,7 +495,11 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
             <Button
               variant="primary"
               loading={mutation.isPending}
-              onClick={() => confirmation && mutation.mutate(confirmation)}
+              onClick={() => {
+                if (!confirmation || submitting.current) return
+                submitting.current = true
+                mutation.mutate(confirmation)
+              }}
             >
               확인
             </Button>
