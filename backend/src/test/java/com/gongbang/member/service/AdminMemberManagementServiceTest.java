@@ -107,6 +107,33 @@ class AdminMemberManagementServiceTest {
     }
 
     @Test
+    void allAdministratorsAreExemptFromBothSuspensionTypes() {
+        for (boolean seniorActor : new boolean[] {false, true}) {
+            when(seniorAccess.isSeniorAdmin(1L)).thenReturn(seniorActor);
+            for (boolean seniorTarget : new boolean[] {false, true}) {
+                var m = target();
+                m.grantAdmin();
+                ReflectionTestUtils.setField(m, "seniorAdmin", seniorTarget);
+                for (String action : java.util.List.of("SUSPEND", "SUSPEND_PERMANENT")) {
+                    assertThatThrownBy(
+                                    () ->
+                                            service.act(
+                                                    1L,
+                                                    2L,
+                                                    new AdminMemberManagementService.Action(
+                                                            action,
+                                                            "reason",
+                                                            LocalDateTime.now().plusDays(1))))
+                            .isInstanceOf(BusinessException.class)
+                            .hasMessage("관리자 계정은 이용정지할 수 없어요");
+                    assertThat(m.getSuspendedUntil()).isNull();
+                }
+            }
+        }
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
     void administratorCannotBeSanctioned() {
         Member m = target();
         m.grantAdmin();

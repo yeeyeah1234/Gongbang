@@ -48,6 +48,7 @@ public class AuthService {
     private final RateLimiter rateLimiter;
     private final EmailOutboxService emailOutboxService;
     private final NotificationService notificationService;
+    private final com.gongbang.admin.service.AdminLoginUnlockService loginUnlock;
 
     private String dummyPasswordHash;
 
@@ -119,6 +120,11 @@ public class AuthService {
             throw invalidLogin();
         }
         member.clearExpiredLock(now);
+        // 총관리자는 투표 대기·부결 여부와 관계없이 이메일 인증으로 직접 제한을 해제할 수 있다.
+        if (verifiedEmail
+                && member.isSeniorAdmin()
+                && member.isAdmin()
+                && member.getLoginFailCount() >= 5) member.resetLoginFail();
         if (member.isLocked(now)) {
             if (!verifiedEmail && !passwordMatches) throw invalidLogin();
             throw new BusinessException(
@@ -142,6 +148,7 @@ public class AuthService {
                 if (verifiedEmail) throw new BusinessException(ErrorCode.ACCOUNT_LOCKED);
             } else if (member.needsExtraVerification()) {
                 emailOutboxService.enqueueLoginVerificationRequired(member);
+                loginUnlock.request(member);
             }
             throw invalidLogin();
         }

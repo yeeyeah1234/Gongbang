@@ -133,7 +133,9 @@ export default function LoginPage() {
             로그인 시도가 반복되어 이메일 인증이 필요해요
           </p>
           <p className="mt-1 text-caption text-text-sub">
-            입력한 이메일로 인증한 뒤 비밀번호를 다시 입력해 주세요.
+            입력한 이메일로 인증한 뒤 비밀번호를 다시 입력해 주세요. 총관리자 계정은 다른 총관리자
+            3명의 승인으로도 제한을 해제할 수 있습니다. 승인받았다면 아래 ‘로그인 화면으로’를 눌러
+            다시 로그인해 주세요.
           </p>
         </div>
       )}
@@ -143,6 +145,20 @@ export default function LoginPage() {
           role="alert"
         >
           {locked}
+          <p className="mt-2 text-caption">
+            총관리자는 이메일 인증으로 직접 로그인 제한을 해제할 수 있습니다.
+          </p>
+          <Button
+            type="button"
+            onClick={() => {
+              setExtraRequired(true)
+              setExtraToken(null)
+              setVerificationAttempt((attempt) => attempt + 1)
+              setLocked(null)
+            }}
+          >
+            이메일 인증으로 다시 시도
+          </Button>
         </div>
       )}
 

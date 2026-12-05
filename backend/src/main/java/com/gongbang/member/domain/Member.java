@@ -71,6 +71,9 @@ public class Member {
     @Column(name = "senior_admin", nullable = false)
     private boolean seniorAdmin;
 
+    @Column(name = "login_restriction_version", nullable = false)
+    private long loginRestrictionVersion;
+
     public void grantAdmin() {
         if (status != MemberStatus.ACTIVE) throw new IllegalStateException("활성 회원만 관리자 지정이 가능합니다");
         this.role = MemberRole.ADMIN;
@@ -250,6 +253,7 @@ public class Member {
     public void resetLoginFail() {
         loginFailCount = 0;
         lockedUntil = null;
+        loginRestrictionVersion++;
     }
 
     public void loggedIn(LocalDateTime now) {
