@@ -14,6 +14,7 @@ import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { memberColorIndex } from '../../workspace/onlineMembers'
 import type { ChatMessage, ChatRoom, TeamMember } from '../types'
+import { countCodePoints } from '../../../lib/textLength'
 
 const MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_CHAT_IMAGE_MIME_TYPES = new Set([
@@ -223,7 +224,7 @@ export function ChatTimeline({
   }
 
   const clearSelectedImage = () => {
-    if (sendingRef.current) return
+    if (sendingRef.current || countCodePoints(draft) > 2000) return
     setSelectedImage((prev) => {
       if (prev) URL.revokeObjectURL(prev.previewUrl)
       return null
@@ -256,7 +257,7 @@ export function ChatTimeline({
   }
 
   const handleSubmit = async () => {
-    if (sendingRef.current) return
+    if (sendingRef.current || countCodePoints(draft) > 2000) return
     const trimmed = draft.trim()
     const imageToSend = selectedImage
     if (!trimmed && !imageToSend) return
@@ -295,7 +296,11 @@ export function ChatTimeline({
   }
 
   const participantCount = room.type === 'TEAM' ? members.length : 2
-  const canSend = (draft.trim().length > 0 || selectedImage !== null) && isConnected && !isSending
+  const canSend =
+    countCodePoints(draft) <= 2000 &&
+    (draft.trim().length > 0 || selectedImage !== null) &&
+    isConnected &&
+    !isSending
   const hasUnseenBelow =
     !isAtBottom && latestMessageId !== null && (seenLastId === null || latestMessageId > seenLastId)
 
@@ -589,7 +594,6 @@ export function ChatTimeline({
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
             rows={1}
-            maxLength={2000}
             placeholder={
               // 1024px 미만 메신저형 화면(onBack 있음)은 한 줄에 들어가는 짧은 문구
               isConnected
@@ -606,6 +610,10 @@ export function ChatTimeline({
             }
             className="max-h-32 min-h-11 flex-1 resize-none rounded-input border border-line-input bg-surface px-4 py-2 text-body text-text placeholder:text-text-disabled focus:border-2 focus:border-primary focus:outline-none"
           />
+
+          <span className="text-caption text-text-sub" role="status">
+            {countCodePoints(draft)}/2000
+          </span>
 
           <Button
             variant="primary"

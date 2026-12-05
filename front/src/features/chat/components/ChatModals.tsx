@@ -3,6 +3,7 @@ import { ChevronDownIcon, CloseIcon } from '../../../components/icons/Icons'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import type { TeamMember } from '../types'
+import { countCodePoints } from '../../../lib/textLength'
 
 interface KickMemberModalProps {
   member: TeamMember | null
@@ -146,6 +147,7 @@ export function ReportMemberModal({ member, onClose, onConfirmReport }: ReportMe
   }
 
   const handleConfirm = () => {
+    if (countCodePoints(detail) > 500) return
     if (!selectedReason) {
       setError('신고사유를 선택해 주세요')
       return
@@ -246,6 +248,7 @@ export function ReportMemberModal({ member, onClose, onConfirmReport }: ReportMe
 
           <button
             type="button"
+            disabled={countCodePoints(detail) > 500}
             onClick={handleConfirm}
             className="h-[40px] w-[98px] shrink-0 cursor-pointer rounded-[8px] border border-line-strong bg-surface-sub text-[13px] leading-[16px] font-bold text-text transition-colors hover:bg-divider"
           >
@@ -259,14 +262,13 @@ export function ReportMemberModal({ member, onClose, onConfirmReport }: ReportMe
               id="report-member-detail"
               aria-label="신고 상세 내용"
               rows={3}
-              maxLength={500}
               placeholder="신고 사항을 구체적으로 입력해 주세요 (선택)"
               value={detail}
               onChange={(event) => setDetail(event.target.value)}
               className="w-full resize-none rounded-[8px] border border-line-strong bg-surface-sub px-[14px] py-2.5 text-[13px] leading-[18px] text-text placeholder:text-text-sub focus:border-primary focus:outline-none"
             />
             <div className="mt-1 flex justify-end">
-              <span className="text-caption text-text-sub">{detail.length}/500</span>
+              <span className="text-caption text-text-sub">{countCodePoints(detail)}/500</span>
             </div>
           </div>
         )}

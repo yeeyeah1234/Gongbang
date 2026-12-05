@@ -58,9 +58,13 @@ public class ReportService {
         if (trimmed.isEmpty()) {
             return null;
         }
-        if (trimmed.length() > MAX_DETAIL_LENGTH) {
+        if (codePoints(trimmed) > MAX_DETAIL_LENGTH) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "신고 상세 내용은 500자까지 입력할 수 있어요.");
         }
         return trimmed;
+    }
+
+    private static int codePoints(String value) {
+        return value.codePointCount(0, value.length());
     }
 }

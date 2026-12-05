@@ -278,4 +278,38 @@ class CommentCommandServiceTest {
         assertThat(updated.isSecret()).isTrue();
         assertThat(updated.content()).isEqualTo("수정 답글");
     }
+
+    @Test
+    @DisplayName("이모지 500자는 댓글 등록을 허용하고 501자는 400 INVALID_INPUT으로 막는다")
+    void 댓글_이모지_500자_코드포인트_제한() {
+        BoardPost post = BoardPost.of(1L, BoardCategory.CONTEST, 3L, "제목", "내용", null);
+        ReflectionTestUtils.setField(post, "id", 20L);
+        given(boardPostQueryService.getActivePost(20L)).willReturn(post);
+        given(memberService.displayName(5L)).willReturn("작성자");
+        given(commentRepository.save(any(Comment.class)))
+                .willAnswer(
+                        inv -> {
+                            Comment c = inv.getArgument(0);
+                            ReflectionTestUtils.setField(c, "id", 500L);
+                            return c;
+                        });
+
+        String fiveHundredEmojis = "😀".repeat(500);
+        CommentCreateResponse response =
+                commandService.createBoardPostComment(
+                        20L, 5L, new CommentCreateRequest(fiveHundredEmojis, false, null));
+        assertThat(response.commentId()).isEqualTo(500L);
+
+        String tooLongEmojis = "😀".repeat(501);
+        assertThatThrownBy(
+                        () ->
+                                commandService.createBoardPostComment(
+                                        20L,
+                                        5L,
+                                        new CommentCreateRequest(tooLongEmojis, false, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT);
+        verify(commentRepository, org.mockito.Mockito.times(1)).save(any(Comment.class));
+    }
 }
