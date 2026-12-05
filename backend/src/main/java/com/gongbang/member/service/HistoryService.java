@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HistoryService {
 
     private final CareerRepository careerRepository;
+    private final com.gongbang.member.repository.MemberRepository memberRepository;
     private final CertificateRepository certificateRepository;
     private final AwardRepository awardRepository;
     private final VerificationRequestRepository verificationRequestRepository;
@@ -48,7 +49,8 @@ public class HistoryService {
 
     @Transactional
     public CareerResponse addCareer(Long memberId, CareerRequest request) {
-        if (careerRepository.countByMemberId(memberId) >= Career.MAX_PER_MEMBER) {
+        memberRepository.findForRoleUpdate(memberId).orElseThrow(this::notFound);
+        if (careerRepository.findIdsForUpdate(memberId).size() >= Career.MAX_PER_MEMBER) {
             throw new BusinessException(ErrorCode.CAREER_LIMIT);
         }
         Career career = new Career(memberId);
