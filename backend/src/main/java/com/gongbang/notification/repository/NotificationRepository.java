@@ -27,9 +27,42 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("types") Collection<NotificationType> types,
             Pageable pageable);
 
-    /** NOTI-04 ④ 같은 대상(글)의 안 읽은 댓글 알림 */
-    Optional<Notification> findFirstByReceiverIdAndTypeAndTargetTypeAndTargetIdAndReadFalse(
-            Long receiverId, NotificationType type, String targetType, Long targetId);
+    /** 행이 아직 없는 첫 댓글도 INSERT의 유일 키 잠금으로 직렬화한다. */
+    @Modifying
+    @Query(
+            value =
+                    "insert into notification_group_lock(target_type, target_id) values (:targetType, :targetId) on duplicate key update target_id = target_id",
+            nativeQuery = true)
+    void lockCommentTarget(
+            @Param("targetType") String targetType, @Param("targetId") Long targetId);
+
+    @Query(
+            value =
+                    "select * from notification where receiver_id = :receiverId and type = :type and target_type = :targetType and target_id = :targetId and is_read = false order by id desc limit 1 for update",
+            nativeQuery = true)
+    Optional<Notification> findUnreadGroupForUpdate(
+            @Param("receiverId") Long receiverId,
+            @Param("type") String type,
+            @Param("targetType") String targetType,
+            @Param("targetId") Long targetId);
+
+    @Modifying
+    @Query(
+            value =
+                    "insert into notification_actor(notification_id, actor_id) values (:notificationId, :actorId) on duplicate key update actor_id = actor_id",
+            nativeQuery = true)
+    void addActor(@Param("notificationId") Long notificationId, @Param("actorId") Long actorId);
+
+    @Query(
+            value =
+                    "select actor_id from notification_actor where notification_id = :notificationId for update",
+            nativeQuery = true)
+    java.util.List<Long> findActorsForUpdate(@Param("notificationId") Long notificationId);
+
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select n from Notification n where n.id = :id")
+    Optional<Notification> findForUpdate(@Param("id") Long id);
 
     @Modifying
     @Query(

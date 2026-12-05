@@ -148,7 +148,7 @@ public class NotificationQueryService {
     private Notification own(Long memberId, Long notificationId) {
         Notification n =
                 notificationRepository
-                        .findById(notificationId)
+                        .findForUpdate(notificationId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         if (!n.getReceiverId().equals(memberId)) {
             throw new BusinessException(ErrorCode.NOT_OWNER);

@@ -127,10 +127,10 @@ class NotificationServiceTest {
                         "/posts/8",
                         java.time.LocalDateTime.now());
         org.springframework.test.util.ReflectionTestUtils.setField(existing, "id", 202L);
-        when(notificationRepository
-                        .findFirstByReceiverIdAndTypeAndTargetTypeAndTargetIdAndReadFalse(
-                                2L, NotificationType.COMMENT, "POST", 8L))
+        when(notificationRepository.findUnreadGroupForUpdate(2L, "COMMENT", "POST", 8L))
                 .thenReturn(Optional.of(existing));
+        when(notificationRepository.findActorsForUpdate(202L))
+                .thenReturn(java.util.List.of(3L, 1L));
         service.send(2L, NotificationType.COMMENT, 1L, "POST", 8L, "댓글", "/posts/8");
         assertThat(existing.getGroupCount()).isEqualTo(2);
         verify(userEvents)

@@ -28,8 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private static final String COMMENT_TARGET = "POST";
-
     private final NotificationRepository notificationRepository;
     private final NotificationSettingRepository settingRepository;
     private final MemberService memberService;
@@ -114,27 +112,43 @@ public class NotificationService {
             LocalDateTime now) {
         boolean groupable =
                 (type == NotificationType.COMMENT || type == NotificationType.REPLY)
-                        && COMMENT_TARGET.equals(targetType)
-                        && targetId != null;
+                        && ("POST".equals(targetType) || "BOARD_POST".equals(targetType))
+                        && targetId != null
+                        && actorId != null;
         if (groupable) {
+            notificationRepository.lockCommentTarget(targetType, targetId);
             Optional<Notification> existing =
-                    notificationRepository
-                            .findFirstByReceiverIdAndTypeAndTargetTypeAndTargetIdAndReadFalse(
-                                    receiverId, type, targetType, targetId);
+                    notificationRepository.findUnreadGroupForUpdate(
+                            receiverId, type.name(), targetType, targetId);
             if (existing.isPresent()) {
                 Notification n = existing.get();
-                // ④ 「A님 외 2명이…」
-                String actorName = actorId == null ? "누군가" : memberService.displayName(actorId);
+                notificationRepository.addActor(n.getId(), actorId);
+                int participants = notificationRepository.findActorsForUpdate(n.getId()).size();
+                String actorName = memberService.displayName(actorId);
                 String verb = type == NotificationType.REPLY ? "답글을" : "댓글을";
                 n.merge(
                         actorId,
-                        actorName + "님 외 " + n.getGroupCount() + "명이 " + verb + " 남겼어요",
+                        participants,
+                        actorName
+                                + (participants > 1 ? "님 외 " + (participants - 1) + "명이 " : "님이 ")
+                                + verb
+                                + " 남겼어요",
                         now);
                 return n;
             }
         }
-        return notificationRepository.save(
-                new Notification(
-                        receiverId, type, actorId, targetType, targetId, message, linkUrl, now));
+        Notification created =
+                notificationRepository.save(
+                        new Notification(
+                                receiverId,
+                                type,
+                                actorId,
+                                targetType,
+                                targetId,
+                                message,
+                                linkUrl,
+                                now));
+        if (groupable) notificationRepository.addActor(created.getId(), actorId);
+        return created;
     }
 }

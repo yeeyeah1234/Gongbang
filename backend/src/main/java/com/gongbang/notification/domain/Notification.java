@@ -78,8 +78,8 @@ public class Notification {
     }
 
     /** NOTI-04 ④: 같은 글 안 읽은 댓글 알림을 「A님 외 N명이…」로 합친다 */
-    public void merge(Long actorId, String message, LocalDateTime now) {
-        this.groupCount++;
+    public void merge(Long actorId, int participantCount, String message, LocalDateTime now) {
+        this.groupCount = participantCount;
         this.actorId = actorId;
         this.message = truncate(message, 200);
         this.createdAt = now;
