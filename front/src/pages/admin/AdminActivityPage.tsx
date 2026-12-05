@@ -41,6 +41,7 @@ const actions: Record<string, string> = {
   REPORT_REQUIRE_NICKNAME: '신고 닉네임 변경 요구',
 }
 interface Activity {
+  seniorOnly: boolean
   id: number
   actorId: number
   actorNickname: string
@@ -123,7 +124,12 @@ export default function AdminActivityPage() {
                   className="min-w-0 rounded-card border border-line p-4 break-words"
                 >
                   <div className="flex flex-wrap justify-between gap-2">
-                    <strong>{actions[log.action] ?? log.action}</strong>
+                    <strong>
+                      {log.seniorOnly && (
+                        <span className="mr-2 text-small text-primary">총관리자 전용</span>
+                      )}
+                      {actions[log.action] ?? log.action}
+                    </strong>
                     <time className="text-small text-text-sub">
                       {log.createdAt.replace('T', ' ')} (한국 시간)
                     </time>

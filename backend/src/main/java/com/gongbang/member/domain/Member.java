@@ -68,6 +68,9 @@ public class Member {
     @Column(name = "role", nullable = false, length = 10)
     private MemberRole role = MemberRole.USER;
 
+    @Column(name = "senior_admin", nullable = false)
+    private boolean seniorAdmin;
+
     public void grantAdmin() {
         if (status != MemberStatus.ACTIVE) throw new IllegalStateException("활성 회원만 관리자 지정이 가능합니다");
         this.role = MemberRole.ADMIN;

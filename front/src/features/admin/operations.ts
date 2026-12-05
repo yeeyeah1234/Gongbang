@@ -32,6 +32,8 @@ export interface AdminItem {
   nickname?: string | null
   email?: string | null
   status?: string
+  seniorAdmin?: boolean
+  canUnsuspendAdmin?: boolean
   role?: string
   loginType?: string
   loginFailCount?: number

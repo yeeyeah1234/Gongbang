@@ -24,6 +24,8 @@ public class AdminMemberManagementService {
     private final EntityManager em;
     private final com.gongbang.auth.service.AuthService auth;
 
+    private final SeniorAdminAccessService seniorAccess;
+
     public record Item(
             Long id,
             String nickname,
@@ -38,8 +40,10 @@ public class AdminMemberManagementService {
             boolean nicknameChangeRequired,
             String sanctionReason,
             LocalDateTime createdAt,
-            LocalDateTime lastLoginAt) {
-        static Item of(Member m) {
+            LocalDateTime lastLoginAt,
+            boolean seniorAdmin,
+            boolean canUnsuspendAdmin) {
+        static Item of(Member m, boolean canUnsuspendAdmin) {
             return new Item(
                     m.getId(),
                     m.getNickname(),
@@ -54,7 +58,9 @@ public class AdminMemberManagementService {
                     m.isNicknameChangeRequired(),
                     m.getSanctionReason(),
                     m.getCreatedAt(),
-                    m.getLastLoginAt());
+                    m.getLastLoginAt(),
+                    m.isSeniorAdmin(),
+                    canUnsuspendAdmin);
         }
     }
 
@@ -88,8 +94,11 @@ public class AdminMemberManagementService {
                         .limit(20)
                         .fetch();
         Long total = q.select(m.count()).from(m).where(where).fetchOne();
+        boolean senior = seniorAccess.isSeniorAdmin(actor);
         return new PageImpl<>(
-                rows.stream().map(Item::of).toList(),
+                rows.stream()
+                        .map(member -> Item.of(member, senior && !actor.equals(member.getId())))
+                        .toList(),
                 PageRequest.of(page, 20),
                 total == null ? 0 : total);
     }
@@ -101,7 +110,8 @@ public class AdminMemberManagementService {
                 members.findForRoleUpdate(id)
                         .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         if (!m.isActive()) throw new BusinessException(ErrorCode.INVALID_INPUT, "활성 회원만 처리할 수 있어요");
-        if (m.isAdmin())
+        boolean senior = seniorAccess.isSeniorAdmin(actor);
+        if (m.isAdmin() && !(senior && "UNSUSPEND".equals(request.action()) && !actor.equals(id)))
             throw new BusinessException(ErrorCode.NOT_ADMIN, "관리자에게는 제재·권한 변경을 적용할 수 없어요");
         String action = request.action();
         if ("UNLOCK".equals(action)) m.resetLoginFail();
@@ -157,6 +167,6 @@ public class AdminMemberManagementService {
                 "MEMBER",
                 id,
                 request.reason() == null ? null : request.reason().strip());
-        return Item.of(m);
+        return Item.of(m, senior && !actor.equals(id));
     }
 }
