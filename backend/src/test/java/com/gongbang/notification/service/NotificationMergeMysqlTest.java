@@ -60,7 +60,7 @@ class NotificationMergeMysqlTest {
                                 now.minusDays(1)));
         Long oldId = old.getId();
         Long otherId = other.getId();
-        old.merge(null, "새 댓글", now);
+        old.merge(null, 2, "새 댓글", now);
         em.flush();
         em.clear();
 
