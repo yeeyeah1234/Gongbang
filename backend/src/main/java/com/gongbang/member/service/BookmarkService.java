@@ -50,7 +50,7 @@ public class BookmarkService {
         }
         List<Long> ids =
                 bookmarkRepository.findContestIds(
-                        memberId, LocalDate.now(), sort, size, page * size);
+                        memberId, LocalDate.now(), sort, size, (long) page * size);
         // 공모전 카드 모양은 최규선 contest 도메인 service로 만든다 (AGENTS 3)
         List<ContestCardResponse> cards = contestCardService.getCardsByIds(ids, true);
         return PageResponse.of(cards, page, size, bookmarkRepository.countByMemberId(memberId));

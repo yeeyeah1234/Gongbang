@@ -44,7 +44,7 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Bookmark.Key
             @Param("today") LocalDate today,
             @Param("sort") String sort,
             @Param("size") int size,
-            @Param("offset") int offset);
+            @Param("offset") long offset);
 
     /** NOTI-05 ①: 북마크한 공모전 마감 D-1 (내일 마감) 회원·공모전 쌍 */
     @Query(

@@ -27,6 +27,18 @@ class BookmarkServiceTest {
     }
 
     @Test
+    void 큰페이지도오프셋이음수로넘치지않는다() {
+        service.getBookmarks(1L, "latest", 200_000_000, 20);
+        verify(bookmarkRepository)
+                .findContestIds(
+                        org.mockito.ArgumentMatchers.eq(1L),
+                        any(),
+                        org.mockito.ArgumentMatchers.eq("latest"),
+                        org.mockito.ArgumentMatchers.eq(20),
+                        org.mockito.ArgumentMatchers.eq(4_000_000_000L));
+    }
+
+    @Test
     void 북마크한_공모전_id만_돌려준다() {
         when(bookmarkRepository.findBookmarkedContestIds(1L, List.of(10L, 20L, 30L)))
                 .thenReturn(List.of(10L, 30L));
