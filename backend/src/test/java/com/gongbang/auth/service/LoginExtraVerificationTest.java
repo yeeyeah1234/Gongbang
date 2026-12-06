@@ -32,7 +32,8 @@ class LoginExtraVerificationTest {
                     passwords,
                     mock(RateLimiter.class),
                     outbox,
-                    mock(NotificationService.class));
+                    mock(NotificationService.class),
+                    mock(com.gongbang.admin.service.AdminLoginUnlockService.class));
 
     Member failed(int count) {
         var member = Member.createEmailMember("member@test.local", "hash", "회원");

@@ -111,6 +111,11 @@ public class AdminMemberManagementService {
                         .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         if (!m.isActive()) throw new BusinessException(ErrorCode.INVALID_INPUT, "활성 회원만 처리할 수 있어요");
         boolean senior = seniorAccess.isSeniorAdmin(actor);
+        // 공동 승인 여부와 관계없이 관리자 계정은 이용정지 대상에서 제외한다.
+        if (m.isAdmin()
+                && ("SUSPEND".equals(request.action())
+                        || "SUSPEND_PERMANENT".equals(request.action())))
+            throw new BusinessException(ErrorCode.NOT_ADMIN, "관리자 계정은 이용정지할 수 없어요");
         if (m.isAdmin() && !(senior && "UNSUSPEND".equals(request.action()) && !actor.equals(id)))
             throw new BusinessException(ErrorCode.NOT_ADMIN, "관리자에게는 제재·권한 변경을 적용할 수 없어요");
         String action = request.action();

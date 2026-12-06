@@ -37,6 +37,7 @@ import BoardListPage from './pages/board/BoardListPage'
 import ServiceNoticePage from './pages/ServiceNoticePage'
 import { WorkspaceLayout } from './features/workspace/components/WorkspaceLayout'
 import AdminActivityPage from './pages/admin/AdminActivityPage'
+import AdminLoginUnlockPage from './pages/admin/AdminLoginUnlockPage'
 import AdminVerificationPage from './pages/admin/AdminVerificationPage'
 import { AdminLayout } from './features/admin/AdminLayout'
 import AdminMembersPage from './pages/admin/AdminMembersPage'
@@ -312,6 +313,7 @@ export const router = createBrowserRouter([
           { path: 'board-posts', element: <AdminOperationsPage kind="board-posts" /> },
           { path: 'contests', element: <AdminContestManagementPage /> },
           { path: 'activity-logs', element: <AdminActivityPage /> },
+          { path: 'login-unlock-votes', element: <AdminLoginUnlockPage /> },
           { path: 'permissions', element: <AdminMembersPage /> },
         ],
       },

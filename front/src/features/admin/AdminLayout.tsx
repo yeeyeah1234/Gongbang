@@ -98,6 +98,7 @@ export function AdminShell({
                 { path: 'board-posts', label: '커뮤니티·댓글 관리' },
                 { path: 'contests', label: '공모전 관리' },
                 { path: 'activity-logs', label: '관리자 활동 로그' },
+                { path: 'login-unlock-votes', label: '총관리자 로그인 해제 투표' },
               ].map((item) => (
                 <NavLink
                   onClick={() => setMenuOpen(false)}
