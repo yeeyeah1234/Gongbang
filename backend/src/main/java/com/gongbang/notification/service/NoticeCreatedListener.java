@@ -13,6 +13,16 @@ public class NoticeCreatedListener {
 
     private final NoticeNotificationService noticeNotificationService;
 
+    @org.springframework.transaction.event.TransactionalEventListener(
+            phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
+    public void handle(com.gongbang.workspace.notice.domain.NoticeCreatedEvent event) {
+        try {
+            noticeNotificationService.send(event);
+        } catch (RuntimeException e) {
+            log.warn("공지 알림 발송 실패: teamId={}, noticeId={}", event.teamId(), event.noticeId(), e);
+        }
+    }
+
     /** 발행자가 이미 AFTER_COMMIT에서 발행하므로 커밋 대기를 다시 등록하지 않는다. */
     @EventListener
     public void handle(NoticeCreatedEvent event) {

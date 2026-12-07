@@ -14,6 +14,20 @@ public class NoticeNotificationService {
 
     private final TeamMemberService teamMemberService;
     private final NotificationService notificationService;
+    private final com.gongbang.workspace.notice.repository.NoticeRepository notices;
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void send(com.gongbang.workspace.notice.domain.NoticeCreatedEvent event) {
+        var notice = notices.findById(event.noticeId()).orElse(null);
+        if (notice == null || !notice.getTeamId().equals(event.teamId())) return;
+        send(
+                new NoticeCreatedEvent(
+                        event.teamId(),
+                        event.noticeId(),
+                        event.authorMemberId(),
+                        notice.getTitle(),
+                        "/workspaces/" + event.teamId() + "/notice/" + event.noticeId()));
+    }
 
     /** 커밋 후 호출되므로 기존 트랜잭션을 재사용하지 않는다. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
