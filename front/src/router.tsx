@@ -38,6 +38,7 @@ import ServiceNoticePage from './pages/ServiceNoticePage'
 import { WorkspaceLayout } from './features/workspace/components/WorkspaceLayout'
 import AdminActivityPage from './pages/admin/AdminActivityPage'
 import AdminLoginUnlockPage from './pages/admin/AdminLoginUnlockPage'
+import AdminDirectoryPage from './pages/admin/AdminDirectoryPage'
 import AdminVerificationPage from './pages/admin/AdminVerificationPage'
 import { AdminLayout } from './features/admin/AdminLayout'
 import AdminMembersPage from './pages/admin/AdminMembersPage'
@@ -314,6 +315,7 @@ export const router = createBrowserRouter([
           { path: 'contests', element: <AdminContestManagementPage /> },
           { path: 'activity-logs', element: <AdminActivityPage /> },
           { path: 'login-unlock-votes', element: <AdminLoginUnlockPage key="unlock" /> },
+          { path: 'administrators', element: <AdminDirectoryPage /> },
           {
             path: 'role-revocation-votes',
             element: <AdminLoginUnlockPage key="revoke" roleRevocation />,

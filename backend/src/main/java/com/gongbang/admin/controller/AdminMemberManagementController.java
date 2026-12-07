@@ -14,6 +14,12 @@ import org.springframework.web.bind.annotation.*;
 public class AdminMemberManagementController {
     private final AdminMemberManagementService service;
 
+    @GetMapping("/administrators")
+    public ApiResponse<java.util.List<AdminMemberManagementService.Administrator>> administrators(
+            @AuthenticationPrincipal LoginMember me) {
+        return ApiResponse.success(service.administrators(me.getMemberId()));
+    }
+
     @GetMapping
     public ApiResponse<Page<AdminMemberManagementService.Item>> list(
             @AuthenticationPrincipal LoginMember me,
