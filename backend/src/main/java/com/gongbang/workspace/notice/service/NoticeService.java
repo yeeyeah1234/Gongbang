@@ -174,7 +174,7 @@ public class NoticeService {
 
     private Notice findNotice(Long noticeId) {
         return noticeRepository
-                .findById(noticeId)
+                .findByIdForUpdate(noticeId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 

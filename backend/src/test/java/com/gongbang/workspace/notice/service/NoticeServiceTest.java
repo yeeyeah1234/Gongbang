@@ -71,7 +71,7 @@ class NoticeServiceTest {
     }
 
     private void givenNotice(Notice notice) {
-        when(noticeRepository.findById(notice.getId())).thenReturn(Optional.of(notice));
+        when(noticeRepository.findByIdForUpdate(notice.getId())).thenReturn(Optional.of(notice));
     }
 
     private void givenNotLeader() {
@@ -370,7 +370,7 @@ class NoticeServiceTest {
     @Test
     @DisplayName("없는 공지면 수정·삭제·고정·해제 모두 404 RESOURCE_NOT_FOUND")
     void 없는_공지는_404() {
-        when(noticeRepository.findById(99L)).thenReturn(Optional.empty());
+        when(noticeRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertErrorCode(
                 () -> noticeService.update(LEADER_ID, 99L, new NoticeUpdateRequest("제목", "내용")),
