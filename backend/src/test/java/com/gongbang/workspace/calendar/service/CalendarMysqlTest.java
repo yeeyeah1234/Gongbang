@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.gongbang.contest.dto.ContestBatchItem;
 import com.gongbang.contest.service.ContestBatchService;
 import com.gongbang.global.error.ErrorCode;
+import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.team.service.TeamService;
 import com.gongbang.workspace.calendar.dto.CalendarEventRequest;
 import com.gongbang.workspace.calendar.dto.CalendarEventResponse;
@@ -23,6 +24,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -587,5 +590,147 @@ class CalendarMysqlTest {
 
         calendarEventService.delete(leaderId, eventId);
         assertThat(countEvents(teamId)).isEqualTo(1); // 자동 일정만 남음
+    }
+
+    @Test
+    @DisplayName("같은 일정을 동시에 두 번 지워도 하나는 성공·하나는 404 RESOURCE_NOT_FOUND, 500 계열 예외 없음 (20회)")
+    void 같은_일정_동시_삭제() throws Exception {
+        long leaderId = member();
+        long teamId = teamWithLeader(servicePost(contest(LocalDate.of(2026, 12, 20))), leaderId);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 20; i++) {
+                long eventId =
+                        createEvent(
+                                leaderId,
+                                teamId,
+                                "동시 삭제 일정 " + i,
+                                LocalDateTime.of(2026, 12, 1, 10, 0),
+                                LocalDateTime.of(2026, 12, 1, 11, 0),
+                                false);
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                CountDownLatch done = new CountDownLatch(2);
+                AtomicInteger succeeded = new AtomicInteger();
+                ConcurrentLinkedQueue<Throwable> errors = new ConcurrentLinkedQueue<>();
+
+                for (int worker = 0; worker < 2; worker++) {
+                    executor.submit(
+                            () -> {
+                                ready.countDown();
+                                try {
+                                    start.await();
+                                    calendarEventService.delete(leaderId, eventId);
+                                    succeeded.incrementAndGet();
+                                } catch (Throwable t) {
+                                    errors.add(t);
+                                } finally {
+                                    done.countDown();
+                                }
+                            });
+                }
+                ready.await();
+                start.countDown();
+                assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
+
+                assertThat(succeeded.get()).isEqualTo(1);
+                assertThat(errors).hasSize(1);
+                assertThat(errors)
+                        .allSatisfy(
+                                e ->
+                                        assertThat(e)
+                                                .isInstanceOf(BusinessException.class)
+                                                .extracting("errorCode")
+                                                .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND));
+                assertThat(
+                                jdbcTemplate.queryForObject(
+                                        "SELECT COUNT(*) FROM calendar_event WHERE id = ?",
+                                        Integer.class,
+                                        eventId))
+                        .isZero();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("같은 일정을 동시에 수정·삭제해도 500 계열 예외 없이 끝나고 일정은 지워진다 (20회)")
+    void 같은_일정_수정_삭제_동시() throws Exception {
+        long leaderId = member();
+        long teamId = teamWithLeader(servicePost(contest(LocalDate.of(2026, 12, 20))), leaderId);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 20; i++) {
+                long eventId =
+                        createEvent(
+                                leaderId,
+                                teamId,
+                                "동시 수정삭제 일정 " + i,
+                                LocalDateTime.of(2026, 12, 1, 10, 0),
+                                LocalDateTime.of(2026, 12, 1, 11, 0),
+                                false);
+                int attempt = i;
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                CountDownLatch done = new CountDownLatch(2);
+                AtomicReference<Throwable> updateError = new AtomicReference<>();
+                AtomicReference<Throwable> deleteError = new AtomicReference<>();
+
+                executor.submit(
+                        () -> {
+                            ready.countDown();
+                            try {
+                                start.await();
+                                calendarEventService.update(
+                                        leaderId,
+                                        eventId,
+                                        new CalendarEventRequest(
+                                                "수정 일정 " + attempt,
+                                                LocalDateTime.of(2026, 12, 2, 14, 0),
+                                                LocalDateTime.of(2026, 12, 2, 15, 0),
+                                                false,
+                                                "GREEN",
+                                                "수정 메모"));
+                            } catch (Throwable t) {
+                                updateError.set(t);
+                            } finally {
+                                done.countDown();
+                            }
+                        });
+                executor.submit(
+                        () -> {
+                            ready.countDown();
+                            try {
+                                start.await();
+                                calendarEventService.delete(leaderId, eventId);
+                            } catch (Throwable t) {
+                                deleteError.set(t);
+                            } finally {
+                                done.countDown();
+                            }
+                        });
+
+                ready.await();
+                start.countDown();
+                assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
+
+                assertThat(deleteError.get()).isNull();
+                if (updateError.get() != null) {
+                    assertThat(updateError.get())
+                            .isInstanceOf(BusinessException.class)
+                            .extracting("errorCode")
+                            .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
+                }
+                assertThat(
+                                jdbcTemplate.queryForObject(
+                                        "SELECT COUNT(*) FROM calendar_event WHERE id = ?",
+                                        Integer.class,
+                                        eventId))
+                        .isZero();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }

@@ -86,7 +86,7 @@ class CalendarEventServiceTest {
     }
 
     private void givenEvent(CalendarEvent event) {
-        when(calendarEventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
+        when(calendarEventRepository.findByIdForUpdate(EVENT_ID)).thenReturn(Optional.of(event));
     }
 
     /** save가 넘겨받은 일정에 ID를 붙여 돌려주게 한다 (IDENTITY 흉내). */
@@ -217,6 +217,109 @@ class CalendarEventServiceTest {
     void 시각이_없으면_400() {
         assertInvalidOnCreate(request("회의", null, END, false));
         assertInvalidOnCreate(request("회의", START, null, true));
+    }
+
+    @Test
+    @DisplayName("연도 범위: 최소 허용 시각 2000-01-01T00:00은 저장한다")
+    void 연도_범위_최소_허용() {
+        CalendarEvent saved =
+                createAndCaptureSaved(
+                        request(
+                                "최소 시각",
+                                LocalDateTime.of(2000, 1, 1, 0, 0),
+                                LocalDateTime.of(2000, 1, 1, 1, 0),
+                                false));
+        assertThat(saved.getStartAt()).isEqualTo(LocalDateTime.of(2000, 1, 1, 0, 0));
+    }
+
+    @Test
+    @DisplayName("연도 범위: 최대 허용 시각 2099-12-31T23:59는 저장한다")
+    void 연도_범위_최대_분_허용() {
+        CalendarEvent saved =
+                createAndCaptureSaved(
+                        request(
+                                "최대 시각(분)",
+                                LocalDateTime.of(2099, 12, 31, 22, 0),
+                                LocalDateTime.of(2099, 12, 31, 23, 59),
+                                false));
+        assertThat(saved.getEndAt()).isEqualTo(LocalDateTime.of(2099, 12, 31, 23, 59));
+    }
+
+    @Test
+    @DisplayName("연도 범위: 최대 허용 시각 2099-12-31T23:59:59는 저장한다")
+    void 연도_범위_최대_초_허용() {
+        CalendarEvent saved =
+                createAndCaptureSaved(
+                        request(
+                                "최대 시각(초)",
+                                LocalDateTime.of(2099, 12, 31, 23, 0),
+                                LocalDateTime.of(2099, 12, 31, 23, 59, 59),
+                                false));
+        assertThat(saved.getEndAt()).isEqualTo(LocalDateTime.of(2099, 12, 31, 23, 59, 59));
+    }
+
+    @Test
+    @DisplayName("연도 범위: 종일 일정 경계(2000-01-01 ~ 2099-12-31)는 00:00으로 맞춰 저장한다")
+    void 연도_범위_종일_경계_허용() {
+        CalendarEvent saved =
+                createAndCaptureSaved(
+                        request(
+                                "경계 종일",
+                                LocalDateTime.of(2000, 1, 1, 9, 0),
+                                LocalDateTime.of(2099, 12, 31, 18, 0),
+                                true));
+        assertThat(saved.getStartAt()).isEqualTo(LocalDateTime.of(2000, 1, 1, 0, 0));
+        assertThat(saved.getEndAt()).isEqualTo(LocalDateTime.of(2099, 12, 31, 0, 0));
+    }
+
+    @Test
+    @DisplayName("연도 범위: 1999년·2100년·+10000년은 시작·종료·종일·수정 모두 400 INVALID_INPUT")
+    void 연도_범위_밖이면_400() {
+        assertInvalidOnCreate(
+                request(
+                        "1999년 시작",
+                        LocalDateTime.of(1999, 12, 31, 23, 59),
+                        LocalDateTime.of(2000, 1, 1, 1, 0),
+                        false));
+        assertInvalidOnCreate(
+                request(
+                        "2100년 종료",
+                        LocalDateTime.of(2099, 12, 31, 23, 0),
+                        LocalDateTime.of(2100, 1, 1, 0, 0),
+                        false));
+        assertInvalidOnCreate(
+                request(
+                        "10000년",
+                        LocalDateTime.of(10000, 1, 1, 10, 0),
+                        LocalDateTime.of(10000, 1, 1, 11, 0),
+                        false));
+        assertInvalidOnCreate(
+                request(
+                        "1999년 종일",
+                        LocalDateTime.of(1999, 12, 31, 12, 0),
+                        LocalDateTime.of(2000, 1, 1, 12, 0),
+                        true));
+        assertInvalidOnCreate(
+                request(
+                        "2100년 종일",
+                        LocalDateTime.of(2099, 12, 31, 12, 0),
+                        LocalDateTime.of(2100, 1, 1, 12, 0),
+                        true));
+
+        CalendarEvent event = normalEvent(AUTHOR_ID);
+        givenEvent(event);
+        assertErrorCode(
+                () ->
+                        calendarEventService.update(
+                                AUTHOR_ID,
+                                EVENT_ID,
+                                request(
+                                        "10000년 수정",
+                                        LocalDateTime.of(10000, 1, 1, 10, 0),
+                                        LocalDateTime.of(10000, 1, 1, 11, 0),
+                                        false)),
+                ErrorCode.INVALID_INPUT);
+        assertThat(event.getStartAt()).isEqualTo(START);
     }
 
     @ParameterizedTest
@@ -399,7 +502,7 @@ class CalendarEventServiceTest {
     @Test
     @DisplayName("수정·삭제: 없는 일정이면 404 RESOURCE_NOT_FOUND")
     void 없는_일정은_404() {
-        when(calendarEventRepository.findById(EVENT_ID)).thenReturn(Optional.empty());
+        when(calendarEventRepository.findByIdForUpdate(EVENT_ID)).thenReturn(Optional.empty());
 
         assertErrorCode(
                 () -> calendarEventService.update(AUTHOR_ID, EVENT_ID, timed()),
