@@ -211,6 +211,21 @@ export default function WorkspacePreviewPage() {
       </section>
 
       <section>
+        <Label>
+          긴 팀명 + 아주 긴 공모전 이름: 두 줄 모두 한 줄 말줄임(…) + title 툴팁, 640px 미만에서는
+          공모전 줄 숨김
+        </Label>
+        <WorkspaceHeader
+          teamName="공공데이터로 세상을 바꾸는 대학생 연합 프로젝트팀"
+          contestTitle="2026 제15회 범정부 공공데이터 활용 창업경진대회 및 인공지능 기반 사회문제 해결 아이디어 공모전"
+          deadline={daysFromToday(5)}
+          self={ME_LEADER}
+          onlineMembers={MEMBERS}
+          onBack={noop}
+        />
+      </section>
+
+      <section>
         <Label>403 권한 없음 (WS-01 ②)</Label>
         <WorkspaceNoAccess onGoList={noop} />
       </section>
