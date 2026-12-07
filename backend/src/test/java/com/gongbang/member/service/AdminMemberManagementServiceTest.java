@@ -36,6 +36,31 @@ class AdminMemberManagementServiceTest {
     }
 
     @Test
+    void 일반관리자는_관리자전체명단을조회할수없다() {
+        assertThatThrownBy(() -> service.administrators(1L)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void 총관리자와일반관리자를구분한명단을반환한다() {
+        when(seniorAccess.isSeniorAdmin(1L)).thenReturn(true);
+        var senior = Member.createEmailMember("senior@example.com", "hash", "총관리자");
+        ReflectionTestUtils.setField(senior, "id", 1L);
+        ReflectionTestUtils.setField(senior, "seniorAdmin", true);
+        senior.grantAdmin();
+        var general = target();
+        general.grantAdmin();
+        when(repository.findByRoleAndStatus(
+                        com.gongbang.member.domain.MemberRole.ADMIN,
+                        com.gongbang.member.domain.MemberStatus.ACTIVE))
+                .thenReturn(java.util.List.of(general, senior));
+        assertThat(service.administrators(1L))
+                .containsExactly(
+                        new AdminMemberManagementService.Administrator(1L, "총관리자", true),
+                        new AdminMemberManagementService.Administrator(2L, "회원", false));
+    }
+
+    @Test
     void 잠금해제는_실패횟수를초기화하되_이용정지를해제하지않는다() {
         var m = target();
         var until = LocalDateTime.now().plusDays(3);

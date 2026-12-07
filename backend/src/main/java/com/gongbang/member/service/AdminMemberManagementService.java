@@ -66,6 +66,19 @@ public class AdminMemberManagementService {
 
     public record Action(String action, String reason, LocalDateTime until) {}
 
+    public record Administrator(Long id, String nickname, boolean seniorAdmin) {}
+
+    @Transactional(readOnly = true)
+    public java.util.List<Administrator> administrators(Long actor) {
+        access.requireAdmin(actor);
+        if (!seniorAccess.isSeniorAdmin(actor))
+            throw new BusinessException(ErrorCode.NOT_ADMIN, "총관리자만 관리자 명단을 볼 수 있어요");
+        return members.findByRoleAndStatus(MemberRole.ADMIN, MemberStatus.ACTIVE).stream()
+                .sorted(java.util.Comparator.comparing(Member::getId))
+                .map(m -> new Administrator(m.getId(), m.getNickname(), m.isSeniorAdmin()))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public Page<Item> list(Long actor, String keyword, String status, int page) {
         access.requireAdmin(actor);

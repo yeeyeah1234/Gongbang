@@ -102,6 +102,7 @@ export function AdminShell({
                 { path: 'activity-logs', label: '관리자 활동 로그' },
                 ...(seniorAdmin
                   ? [
+                      { path: 'administrators', label: '관리자 명단' },
                       { path: 'login-unlock-votes', label: '로그인 해제 투표' },
                       { path: 'role-revocation-votes', label: '관리자 권한 회수 투표' },
                     ]
