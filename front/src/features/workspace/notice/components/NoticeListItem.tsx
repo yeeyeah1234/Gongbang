@@ -27,6 +27,7 @@ export function NoticeListItem({ notice, to, selected, isLeftMember }: NoticeLis
           selected ? 'hover:bg-bg lg:bg-primary-soft lg:hover:bg-primary-soft' : 'hover:bg-bg',
         ].join(' ')}
       >
+        {notice.isRequired && <span className="text-caption font-bold text-primary">필수 공지</span>}
         {notice.isPinned && (
           <span className="flex items-center gap-1 text-caption font-bold text-primary">
             <PinIcon className="h-4 w-4" />

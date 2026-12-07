@@ -99,6 +99,80 @@ class NoticeMysqlTest {
 
     // ---------- 데이터 준비 ----------
 
+    @Test
+    void requiredNoticeOverridesDisabledChannelsAndDoesNotResendOnEdit() {
+        jdbcTemplate.update(
+                "INSERT INTO notification_setting(member_id,setting_type,site_enabled,email_enabled) VALUES (?,'WORKSPACE',false,false)",
+                readerId);
+        long normal = create(teamId, "일반 공지", false);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM notification WHERE target_type='NOTICE' AND target_id=?",
+                                Integer.class,
+                                normal))
+                .isZero();
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM email_outbox WHERE receiver_id=? AND mail_type='NOTICE_NEW'",
+                                Integer.class,
+                                readerId))
+                .isZero();
+
+        long required =
+                noticeService.create(
+                        leaderId, teamId, new NoticeCreateRequest("필수 안내", "내용", false, true));
+        assertThat(noticeQueryService.getNotice(readerId, required).isRequired()).isTrue();
+        assertThat(noticeQueryService.getNotices(readerId, teamId, 0, 10).items())
+                .filteredOn(item -> item.noticeId().equals(required))
+                .allSatisfy(item -> assertThat(item.isRequired()).isTrue());
+        noticeService.update(leaderId, required, new NoticeUpdateRequest("수정 안내", "수정 내용"));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM notification WHERE receiver_id=? AND type='NOTICE_REQUIRED' AND target_id=?",
+                                Integer.class,
+                                readerId,
+                                required))
+                .isEqualTo(1);
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM notification WHERE receiver_id=? AND type='NOTICE_REQUIRED' AND target_id=?",
+                                Integer.class,
+                                leaderId,
+                                required))
+                .isZero();
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT COUNT(*) FROM email_outbox WHERE receiver_id=? AND mail_type='NOTICE_REQUIRED'",
+                                Integer.class,
+                                readerId))
+                .isEqualTo(1);
+        String body =
+                jdbcTemplate.queryForObject(
+                        "SELECT body FROM email_outbox WHERE receiver_id=? AND mail_type='NOTICE_REQUIRED'",
+                        String.class,
+                        readerId);
+        assertThat(body).contains("필수 안내", "수신을 끌 수 없습니다").doesNotContain("이 종류 메일 끄기");
+        assertThat(noticeQueryService.getNotice(readerId, normal).isRequired()).isFalse();
+    }
+
+    @Test
+    void onlyLeaderCanCreateRequiredNoticeIncludingPinnedNotice() {
+        assertThatThrownBy(
+                        () ->
+                                noticeService.create(
+                                        readerId,
+                                        teamId,
+                                        new NoticeCreateRequest("필수", "내용", true, true)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NOT_TEAM_LEADER);
+        long id =
+                noticeService.create(
+                        leaderId, teamId, new NoticeCreateRequest("필수", "내용", true, true));
+        assertThat(noticeQueryService.getPinned(readerId, teamId).isRequired()).isTrue();
+        assertThat(noticeQueryService.getPinned(readerId, teamId).noticeId()).isEqualTo(id);
+    }
+
     private long insertAndGetId(String sql, Object... args) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(

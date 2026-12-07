@@ -121,9 +121,21 @@ export function NoticeFormModal({
                 이미 고정된 공지가 있으면 바꿀지 한 번 더 물어봐요
               </p>
             </div>
-            {/* TODO(정진우): NoticeCreatedEvent 알림 리스너가 생겨야 아래 문구대로 알림이 간다 */}
+            <div className="shrink-0">
+              <Checkbox
+                label="필수 공지"
+                checked={values.required ?? false}
+                disabled={busy}
+                onChange={(event) => onChange({ required: event.target.checked })}
+              />
+              <p className="mt-1 pl-7 text-small text-text-sub">
+                알림 수신 설정을 꺼도 팀원에게 사이트 알림과 이메일을 보내요. 등록 후 필수 여부는
+                바꿀 수 없어요.
+              </p>
+            </div>
             <p className="shrink-0 text-small text-text-sub">
-              등록하면 팀장을 뺀 팀원 모두에게 알림이 가요.
+              일반 공지는 팀원의 수신 설정에 따라 알림을 보내요. 이메일은 야간 보류·발송량 제한에
+              따라 늦게 도착할 수 있어요.
             </p>
           </>
         )}

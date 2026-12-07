@@ -26,21 +26,29 @@ public class NoticeNotificationService {
                         event.noticeId(),
                         event.authorMemberId(),
                         notice.getTitle(),
-                        "/workspaces/" + event.teamId() + "/notice/" + event.noticeId()));
+                        "/workspaces/" + event.teamId() + "/notice/" + event.noticeId()),
+                notice.isRequired()
+                        ? NotificationType.NOTICE_REQUIRED
+                        : NotificationType.NOTICE_NEW);
     }
 
     /** 커밋 후 호출되므로 기존 트랜잭션을 재사용하지 않는다. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void send(NoticeCreatedEvent event) {
+        send(event, NotificationType.NOTICE_NEW);
+    }
+
+    private void send(NoticeCreatedEvent event, NotificationType type) {
         for (Long receiverId : teamMemberService.findActiveNonLeaderMemberIds(event.teamId())) {
             // 수신 설정, 탈퇴 회원, 작성자 본인 제외는 공통 send에서 처리한다.
             notificationService.send(
                     receiverId,
-                    NotificationType.NOTICE_NEW,
+                    type,
                     event.memberId(),
                     "NOTICE",
                     event.noticeId(),
-                    "새 공지: " + event.title(),
+                    (type == NotificationType.NOTICE_REQUIRED ? "필수 공지: " : "새 공지: ")
+                            + event.title(),
                     event.linkUrl());
         }
     }

@@ -137,6 +137,7 @@ function createHandler(view: PreviewView) {
         createdAt: nowKst(),
         editedAt: null,
         isPinned: false,
+        isRequired: body.required ?? false,
         isEdited: false,
       })
       if (pins) pinOnly(noticeId)
@@ -183,6 +184,7 @@ function createHandler(view: PreviewView) {
         author: notice.author,
         createdAt: notice.createdAt,
         isPinned: notice.isPinned,
+        isRequired: notice.isRequired ?? false,
         isEdited: notice.isEdited,
         isUnread: isUnread(notice),
       }))

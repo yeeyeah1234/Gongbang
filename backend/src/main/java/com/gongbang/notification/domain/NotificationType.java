@@ -18,6 +18,7 @@ public enum NotificationType {
     TEAM_KICKED(null, null, Category.WORKSPACE),
     REPORT_RESULT(null, null, Category.NOTICE),
     NOTICE_NEW(SettingType.WORKSPACE, SendMode.IMMEDIATE, Category.WORKSPACE),
+    NOTICE_REQUIRED(null, SendMode.IMMEDIATE, Category.WORKSPACE),
     TEAM_DEADLINE(SettingType.WORKSPACE, SendMode.IMMEDIATE, Category.DEADLINE),
     BOOKMARK_DEADLINE(SettingType.BOOKMARK_DEADLINE, SendMode.DAILY_9AM, Category.DEADLINE),
     // MY-08 ⑦: 인증 결과는 사이트 알림과 이메일로 전달한다.

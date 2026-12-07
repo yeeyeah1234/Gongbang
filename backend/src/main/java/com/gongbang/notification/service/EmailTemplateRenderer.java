@@ -119,6 +119,7 @@ public class EmailTemplateRenderer {
             case "POST_DELETED" -> "모집글 안내";
             case "TEAM_INVITE" -> "팀 초대";
             case "COMMENT", "REPLY" -> "댓글 소식";
+            case "NOTICE_REQUIRED" -> "필수 워크스페이스 공지";
             case "NOTICE_NEW" -> "워크스페이스 공지";
             case "TEAM_DEADLINE", "BOOKMARK_DEADLINE" -> "공모전 마감 안내";
             case "VERIFY_RESULT" -> "인증 심사 결과";

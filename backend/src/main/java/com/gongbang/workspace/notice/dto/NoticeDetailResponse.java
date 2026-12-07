@@ -13,7 +13,8 @@ public record NoticeDetailResponse(
         LocalDateTime createdAt,
         LocalDateTime editedAt,
         boolean isPinned,
-        boolean isEdited) {
+        boolean isEdited,
+        boolean isRequired) {
 
     public static NoticeDetailResponse of(Notice notice, NoticeAuthor author) {
         return new NoticeDetailResponse(
@@ -25,6 +26,7 @@ public record NoticeDetailResponse(
                 notice.getCreatedAt(),
                 notice.getEditedAt(),
                 notice.isPinned(),
-                notice.isEdited());
+                notice.isEdited(),
+                notice.isRequired());
     }
 }
