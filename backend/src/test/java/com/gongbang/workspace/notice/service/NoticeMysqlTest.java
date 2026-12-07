@@ -20,7 +20,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -454,5 +456,123 @@ class NoticeMysqlTest {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.NOT_TEAM_LEADER);
         assertThat(readCount(id)).isZero();
+    }
+
+    @Test
+    @DisplayName("같은 공지를 동시에 두 번 지워도 하나는 성공·하나는 404 RESOURCE_NOT_FOUND, 500 계열 예외 없음 (20회)")
+    void 같은_공지_동시_삭제() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 20; i++) {
+                long noticeId = create(teamId, "동시 삭제 공지 " + i, false);
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                CountDownLatch done = new CountDownLatch(2);
+                AtomicInteger succeeded = new AtomicInteger();
+                ConcurrentLinkedQueue<Throwable> errors = new ConcurrentLinkedQueue<>();
+
+                for (int worker = 0; worker < 2; worker++) {
+                    executor.submit(
+                            () -> {
+                                ready.countDown();
+                                try {
+                                    start.await();
+                                    noticeService.delete(leaderId, noticeId);
+                                    succeeded.incrementAndGet();
+                                } catch (Throwable t) {
+                                    errors.add(t);
+                                } finally {
+                                    done.countDown();
+                                }
+                            });
+                }
+                ready.await();
+                start.countDown();
+                assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
+
+                assertThat(succeeded.get()).isEqualTo(1);
+                assertThat(errors).hasSize(1);
+                assertThat(errors)
+                        .allSatisfy(
+                                e ->
+                                        assertThat(e)
+                                                .isInstanceOf(BusinessException.class)
+                                                .extracting("errorCode")
+                                                .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND));
+                assertThat(
+                                jdbcTemplate.queryForObject(
+                                        "SELECT COUNT(*) FROM notice WHERE id = ?",
+                                        Integer.class,
+                                        noticeId))
+                        .isZero();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("같은 공지를 동시에 수정·삭제해도 500 계열 예외 없이 끝나고 공지는 지워진다 (20회)")
+    void 같은_공지_수정_삭제_동시() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 20; i++) {
+                long noticeId = create(teamId, "동시 수정삭제 공지 " + i, false);
+                int attempt = i;
+                CountDownLatch ready = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                CountDownLatch done = new CountDownLatch(2);
+                AtomicReference<Throwable> updateError = new AtomicReference<>();
+                AtomicReference<Throwable> deleteError = new AtomicReference<>();
+
+                executor.submit(
+                        () -> {
+                            ready.countDown();
+                            try {
+                                start.await();
+                                noticeService.update(
+                                        leaderId,
+                                        noticeId,
+                                        new NoticeUpdateRequest("수정 제목 " + attempt, "수정 내용"));
+                            } catch (Throwable t) {
+                                updateError.set(t);
+                            } finally {
+                                done.countDown();
+                            }
+                        });
+                executor.submit(
+                        () -> {
+                            ready.countDown();
+                            try {
+                                start.await();
+                                noticeService.delete(leaderId, noticeId);
+                            } catch (Throwable t) {
+                                deleteError.set(t);
+                            } finally {
+                                done.countDown();
+                            }
+                        });
+
+                ready.await();
+                start.countDown();
+                assertThat(done.await(30, TimeUnit.SECONDS)).isTrue();
+
+                assertThat(deleteError.get()).isNull();
+                if (updateError.get() != null) {
+                    assertThat(updateError.get())
+                            .isInstanceOf(BusinessException.class)
+                            .extracting("errorCode")
+                            .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
+                }
+                assertThat(
+                                jdbcTemplate.queryForObject(
+                                        "SELECT COUNT(*) FROM notice WHERE id = ?",
+                                        Integer.class,
+                                        noticeId))
+                        .isZero();
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }
