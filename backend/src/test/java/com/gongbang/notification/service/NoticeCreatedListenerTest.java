@@ -60,6 +60,9 @@ class NoticeCreatedListenerTest {
 
         try (var context = new AnnotationConfigApplicationContext()) {
             context.register(TransactionConfig.class);
+            context.registerBean(
+                    com.gongbang.workspace.notice.repository.NoticeRepository.class,
+                    () -> mock(com.gongbang.workspace.notice.repository.NoticeRepository.class));
             context.registerBean(PlatformTransactionManager.class, () -> transactions);
             context.registerBean(TeamMemberRepository.class, () -> teams);
             context.registerBean(
@@ -107,7 +110,11 @@ class NoticeCreatedListenerTest {
         NotificationService notifications = mock(NotificationService.class);
         when(teams.findActiveMemberIdsByRole(10L, TeamRole.MEMBER)).thenReturn(List.of());
 
-        new NoticeNotificationService(new TeamMemberService(teams), notifications).send(event(1L));
+        new NoticeNotificationService(
+                        new TeamMemberService(teams),
+                        notifications,
+                        mock(com.gongbang.workspace.notice.repository.NoticeRepository.class))
+                .send(event(1L));
 
         verifyNoInteractions(notifications);
     }
