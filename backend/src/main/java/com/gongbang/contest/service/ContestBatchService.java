@@ -27,8 +27,12 @@ public class ContestBatchService {
         List<PreparedItem> prepared = new ArrayList<>();
         for (ContestBatchItem raw : items) {
             // #120 공통 URL 정책: 대소문자 무관 http(s) + 호스트 필수, 빈 값은 null. 어기면 INVALID_INPUT
+            // 상세 본문(HTML)도 서버 저장 시점에 허용 태그·속성만 남긴다 (AGENTS.md 9장)
             ContestBatchItem item =
-                    raw.withHomepageUrl(UrlPolicy.validateOrNull(raw.homepageUrl()));
+                    raw.withHomepageUrl(UrlPolicy.validateOrNull(raw.homepageUrl()))
+                            .withDescription(
+                                    ContestDescriptionSanitizer.sanitize(
+                                            raw.description(), raw.sourceUrl()));
             Category category =
                     categoryRepository
                             .findByCode(item.categoryCode())

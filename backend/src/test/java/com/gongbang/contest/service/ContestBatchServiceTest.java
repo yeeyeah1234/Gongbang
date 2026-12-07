@@ -215,4 +215,29 @@ class ContestBatchServiceTest {
         assertThat(result.updated()).isEqualTo(1);
         assertThat(result.deadlineChanged()).isZero();
     }
+
+    @Test
+    @DisplayName("상세 본문 HTML은 저장 전에 script·이벤트 속성·javascript 주소를 제거한다")
+    void 상세_본문_HTML은_정화해서_저장한다() {
+        given(categoryRepository.findByCode("PLANNING")).willReturn(Optional.of(planningCategory));
+        String sourceUrl = "https://www.wevity.com/?c=find&s=1&gbn=view&ix=99";
+        given(contestRepository.findBySourceUrlForUpdate(sourceUrl)).willReturn(Optional.empty());
+
+        ContestBatchItem dirty =
+                new ContestBatchItem(
+                        sourceUrl,
+                        "WEVITY",
+                        "제목",
+                        "주최",
+                        "PLANNING",
+                        null,
+                        null,
+                        LocalDate.of(2026, 12, 6),
+                        "<p onclick=\"alert(1)\">본문</p><script>alert(1)</script><img src=\"javascript:alert(1)\">",
+                        null);
+
+        contestBatchService.upsert(List.of(dirty));
+
+        assertThat(savedContest().getDescription()).isEqualTo("<p>본문</p>");
+    }
 }
