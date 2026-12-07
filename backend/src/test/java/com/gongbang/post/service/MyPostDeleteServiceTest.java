@@ -62,7 +62,12 @@ class MyPostDeleteServiceTest {
                         applicationCloseService,
                         invitationCancelService,
                         recruitNotifier,
-                        eventPublisher);
+                        eventPublisher,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
     }
 
     private RecruitPost givenPost(Long postId, Long authorId) {

@@ -16,10 +16,11 @@ public class RecruitNotifier {
 
     private final NotificationService notificationService;
     private final MemberService memberService;
+    private final PostManagerService postManagerService;
 
     /**
-     * INT-003 ①: 새 지원 → 작성자. 누르면 지원자 관리 모달. 닉네임은 MemberService.displayName (탈퇴 회원은 「탈퇴한 사용자」, 예외를
-     * 던지지 않아 트랜잭션을 깨지 않는다).
+     * INT-003 ①: 새 지원 → 팀장(팀이 없으면 작성자). 누르면 지원자 관리 모달. 닉네임은 MemberService.displayName (탈퇴 회원은 「탈퇴한
+     * 사용자」, 예외를 던지지 않아 트랜잭션을 깨지 않는다).
      */
     public void newApplication(RecruitPost post, Long applicantId) {
         String message =
@@ -27,7 +28,7 @@ public class RecruitNotifier {
                         "‘%s’님이 ‘%s’에 지원했어요",
                         memberService.displayName(applicantId), post.getTitle());
         notificationService.send(
-                post.getAuthorId(),
+                postManagerService.managerId(post),
                 NotificationType.APPLY_NEW,
                 applicantId,
                 TARGET_TYPE,

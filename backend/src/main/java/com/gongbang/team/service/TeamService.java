@@ -5,6 +5,7 @@ import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.member.service.MemberLifecycleService;
 import com.gongbang.team.domain.Team;
 import com.gongbang.team.domain.TeamMember;
+import com.gongbang.team.domain.TeamRole;
 import com.gongbang.team.repository.TeamMemberRepository;
 import com.gongbang.team.repository.TeamRepository;
 import java.util.HashSet;
@@ -143,5 +144,20 @@ public class TeamService {
         }
         // TODO(확인 필요): 8색이 모두 쓰임. 목표 인원이 최대 8명이라 정상 흐름에서는 생기지 않는다. 에러 코드 문서에 없음.
         throw new IllegalStateException("남은 팀원 색이 없습니다: teamId=" + teamId);
+    }
+
+    /**
+     * 부르는 쪽 트랜잭션 안에서 team → team_member 순서로 잠그고 현재 팀장의 회원 ID를 읽는다. 팀장 위임과 겹쳐도 커밋된 최신 팀장을 본다. 삭제된
+     * 팀이면 비어 있다.
+     */
+    @Transactional
+    public Optional<Long> lockLeaderId(Long teamId) {
+        if (teamRepository.findByIdForUpdate(teamId).isEmpty()) {
+            return Optional.empty();
+        }
+        return teamMemberRepository.findAllByTeamIdAndLeftAtIsNullForUpdate(teamId).stream()
+                .filter(member -> member.getRole() == TeamRole.LEADER)
+                .map(TeamMember::getMemberId)
+                .findFirst();
     }
 }

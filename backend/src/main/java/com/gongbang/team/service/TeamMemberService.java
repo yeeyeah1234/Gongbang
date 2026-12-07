@@ -5,6 +5,7 @@ import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.team.domain.TeamRole;
 import com.gongbang.team.repository.TeamMemberRepository;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,13 @@ public class TeamMemberService {
     @Transactional(readOnly = true)
     public List<Long> findActiveNonLeaderMemberIds(Long teamId) {
         return teamMemberRepository.findActiveMemberIdsByRole(teamId, TeamRole.MEMBER);
+    }
+
+    /** 현재 팀장의 회원 ID. 삭제된 팀처럼 현재 팀원이 없으면 비어 있다. */
+    @Transactional(readOnly = true)
+    public Optional<Long> findLeaderId(Long teamId) {
+        return teamMemberRepository.findActiveMemberIdsByRole(teamId, TeamRole.LEADER).stream()
+                .findFirst();
     }
 
     /** 현재 팀원인지 (left_at IS NULL, 삭제된 팀이면 false). */

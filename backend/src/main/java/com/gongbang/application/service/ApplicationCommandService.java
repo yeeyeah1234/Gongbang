@@ -11,6 +11,7 @@ import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.dto.TeamJoinResult;
 import com.gongbang.post.service.PostCommandService;
+import com.gongbang.post.service.PostManagerService;
 import com.gongbang.post.service.PostMembershipService;
 import com.gongbang.post.service.PostQueryService;
 import com.gongbang.post.service.RecruitNotifier;
@@ -38,6 +39,7 @@ public class ApplicationCommandService {
     private final TeamJoinService teamJoinService;
     private final RecruitNotifier recruitNotifier;
     private final PostMembershipService postMembershipService;
+    private final PostManagerService postManagerService;
 
     /**
      * REC-001 지원하기. 「대기」 지원을 만든다 (②). 모집 시작일 전에도 지원할 수 있고 종료일 당일까지 받는다 (11/10·11/13 결정). 모집완료
@@ -132,9 +134,7 @@ public class ApplicationCommandService {
                         .findPostIdById(applicationId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
         RecruitPost post = postCommandService.lockPost(postId);
-        if (!post.getAuthorId().equals(memberId)) {
-            throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
-        }
+        postManagerService.requireManagerForUpdate(post, memberId);
         Application application =
                 applicationRepository
                         .findByIdForUpdate(applicationId)
@@ -166,9 +166,7 @@ public class ApplicationCommandService {
                         .findByIdForUpdate(applicationId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
         RecruitPost post = postQueryService.getActivePost(application.getPostId());
-        if (!post.getAuthorId().equals(memberId)) {
-            throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
-        }
+        postManagerService.requireManager(post, memberId);
         if (!application.isPending()) {
             throw new BusinessException(ErrorCode.ALREADY_PROCESSED);
         }

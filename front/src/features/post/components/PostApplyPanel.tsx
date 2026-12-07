@@ -63,7 +63,7 @@ export function PostApplyPanel({ post, onError }: PostApplyPanelProps) {
           <PanelAction post={post} onError={onError} inBar />
         </div>
       ) : (
-        <div className="mt-6">
+        <div className="mt-6 empty:hidden">
           <PanelAction post={post} onError={onError} />
         </div>
       )}
@@ -122,9 +122,9 @@ function isPeriodEnded(post: PostDetail) {
   return post.status === 'RECRUITING' && todayString() > post.recruitEndDate
 }
 
-// 상태 문구가 아니라 누를 버튼이 있는지: 작성자, 지원 대기, 지원할 수 있는 회원·비회원
+// 상태 문구가 아니라 누를 버튼이 있는지: 모집을 맡은 사람, 지원 대기, 지원할 수 있는 회원·비회원
 function hasActionButtons(post: PostDetail) {
-  if (post.myStatus === 'AUTHOR' || post.myStatus === 'PENDING') return true
+  if (post.canManageApplicants || post.myStatus === 'PENDING') return true
   return post.myStatus === 'NONE' && post.status === 'RECRUITING' && !isPeriodEnded(post)
 }
 
@@ -134,18 +134,22 @@ function PanelAction({ post, onError, inBar = false }: PostApplyPanelProps & { i
   // 고정 줄에서는 두 버튼이 375px 한 줄에 들어가도록 md(44px)
   const buttonSize: ButtonSize = inBar ? 'md' : 'lg'
 
+  // ⑥ 팀장(팀이 없으면 작성자): 「지원자 관리 (대기 N)」, 「모집 완료」.
+  // ⑦⑩ 모집완료·기간 종료 뒤에도 지원자 관리는 그대로 쓰고, 모집 완료는 모집중일 때만 (REC-006 ③)
+  if (post.canManageApplicants) {
+    return (
+      <div className={inBar ? 'flex gap-2 *:flex-1' : 'flex flex-col gap-3'}>
+        <ApplicantManager post={post} onError={onError} size={buttonSize} />
+        {post.status === 'RECRUITING' && (
+          <PostCompleteButton post={post} onError={onError} size={buttonSize} />
+        )}
+      </div>
+    )
+  }
+
   switch (post.myStatus) {
     case 'AUTHOR':
-      // ⑥ 작성자: 「지원자 관리 (대기 N)」, 「모집 완료」.
-      // ⑦⑩ 모집완료·기간 종료 뒤에도 지원자 관리는 그대로 쓰고, 모집 완료는 모집중일 때만 (REC-006 ③)
-      return (
-        <div className={inBar ? 'flex gap-2 *:flex-1' : 'flex flex-col gap-3'}>
-          <ApplicantManager post={post} onError={onError} size={buttonSize} />
-          {post.status === 'RECRUITING' && (
-            <PostCompleteButton post={post} onError={onError} size={buttonSize} />
-          )}
-        </div>
-      )
+      return null // 팀장을 넘긴 작성자
     case 'LEFT':
       return <Notice>팀에서 나간 모집글입니다</Notice> // ⑨
     case 'ACCEPTED':

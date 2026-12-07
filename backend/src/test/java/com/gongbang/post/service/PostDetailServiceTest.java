@@ -66,7 +66,12 @@ class PostDetailServiceTest {
                         applicationQueryService,
                         postMembershipService,
                         memberService,
-                        postImageService);
+                        postImageService,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
         // 기본은 올린 사진 없음 (PST-007, 사진이 있는 경우는 각 테스트에서 바꾼다)
         lenient().when(postImageService.findImages(anyLong())).thenReturn(List.of());
         // 기본은 팀과 관계없는 회원 (팀원·나간 팀원 경우는 각 테스트에서 바꾼다)

@@ -59,7 +59,12 @@ class ApplicationCommandServiceTest {
                         postQueryService,
                         teamJoinService,
                         recruitNotifier,
-                        postMembershipService);
+                        postMembershipService,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
     }
 
     /** 모집 기간 start~end, 상태 status인 글을 잠금 조회로 돌려준다. */
