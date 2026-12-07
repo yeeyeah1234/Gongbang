@@ -37,7 +37,8 @@ public class ServiceNoticeService {
     @Transactional(readOnly = true)
     public org.springframework.data.domain.Page<AdminNotice> list(LoginMember admin, int page) {
         checkAdmin(admin);
-        if (page < 0) throw new BusinessException(ErrorCode.INVALID_INPUT);
+        if (page < 0 || page > Integer.MAX_VALUE / 20)
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
         return repository
                 .findAll(
                         org.springframework.data.domain.PageRequest.of(

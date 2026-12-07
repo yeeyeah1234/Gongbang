@@ -85,7 +85,7 @@ public class AdminLoginUnlockService {
     @Transactional(readOnly = true)
     public Page<Item> list(Long actor, int page) {
         requireSenior(actor);
-        if (page < 0) throw invalid("페이지 번호를 확인해 주세요");
+        if (page < 0 || page > Integer.MAX_VALUE / 20) throw invalid("페이지 번호를 확인해 주세요");
         return requests.findAll(PageRequest.of(page, 20, Sort.by("id").descending()))
                 .map(r -> item(r, members.findById(r.getTargetId()).orElse(null), actor));
     }
