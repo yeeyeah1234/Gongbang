@@ -66,7 +66,7 @@ function PreviewFrame({ view }: { view: PreviewView }) {
           </NavLink>
         ))}
       </nav>
-      <WorkspaceTabs basePath={`${BASE_PATH}/${view}`} chatUnreadCount={0} noticeUnreadCount={0} />
+      <WorkspaceTabs basePath={`${BASE_PATH}/${view}`} noticeUnreadCount={0} />
       <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col px-6 py-6 lg:px-12 xl:px-[120px]">
         {context && <Outlet context={context} />}
       </main>

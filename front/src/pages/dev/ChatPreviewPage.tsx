@@ -62,7 +62,7 @@ function PreviewFrame() {
         onlineMembers={[]}
         onBack={() => {}}
       />
-      <WorkspaceTabs basePath="/dev/chat-preview" chatUnreadCount={4} noticeUnreadCount={0} />
+      <WorkspaceTabs basePath="/dev/chat-preview" noticeUnreadCount={0} />
       <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col px-6 py-6 lg:px-12 xl:px-[120px]">
         <Outlet context={context} />
       </main>

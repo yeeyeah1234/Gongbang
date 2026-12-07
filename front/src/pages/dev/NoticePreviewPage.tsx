@@ -90,7 +90,6 @@ function PreviewFrame({ view }: { view: PreviewView }) {
       </nav>
       <WorkspaceTabs
         basePath={basePath}
-        chatUnreadCount={0}
         noticeUnreadCount={unread}
         onExpandPinned={pinned && collapsed ? () => setCollapsed(false) : undefined}
       />
