@@ -6,21 +6,14 @@ import { WORKSPACE_TABS, type WorkspaceTabKey } from '../types'
 interface WorkspaceTabsProps {
   // 링크 앞부분. 보통 /workspaces/:teamId
   basePath: string
-  chatUnreadCount: number
   noticeUnreadCount: number
   // 고정 공지 배너가 접혀 있을 때만 넘긴다. 있으면 오른쪽 끝에 「고정 공지 펼치기」 버튼이 보인다
   onExpandPinned?: () => void
 }
 
 // WS-02 탭 바 (높이 72, 글자 20, 간격 40). 현재 탭은 URL로 정한다 (NavLink가 aria-current="page"를 붙임)
-export function WorkspaceTabs({
-  basePath,
-  chatUnreadCount,
-  noticeUnreadCount,
-  onExpandPinned,
-}: WorkspaceTabsProps) {
-  const unreadOf = (key: WorkspaceTabKey) =>
-    key === 'chat' ? chatUnreadCount : key === 'notice' ? noticeUnreadCount : 0
+export function WorkspaceTabs({ basePath, noticeUnreadCount, onExpandPinned }: WorkspaceTabsProps) {
+  const unreadOf = (key: WorkspaceTabKey) => (key === 'notice' ? noticeUnreadCount : 0)
 
   return (
     <nav

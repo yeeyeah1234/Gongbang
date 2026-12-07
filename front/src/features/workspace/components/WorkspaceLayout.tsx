@@ -11,8 +11,7 @@
  *      (features/workspace/context.ts)
  *    - summary: teamName, contestTitle, deadline('YYYY-MM-DD' | null), isLeader, myMemberId
  *    - refreshNoticeIndicators(): 고정 공지 배너와 공지 탭 배지를 다시 불러온다 (공지 고정·작성·삭제 뒤)
- * 4. 접속자 목록과 채팅 안 읽은 개수는 아직 API가 없어 이 컴포넌트의 props로 받는다
- *    (onlineMembers 기본 [], chatUnreadCount 기본 0). 실시간 연결이 생기면 이 안에서 훅으로 불러오게 바꾼다.
+ * 4. 접속자 목록은 이 컴포넌트 안의 useWorkspacePresence로 불러오며, props(onlineMembers, 기본 [])를 넘기면 그 값을 쓴다.
  *    헤더는 로그인한 나(features/auth/store.ts의 useLoginMember + summary)를 항상 맨 앞에 그린다.
  *    onlineMembers에 나를 넣어도 빼도 된다 (memberId로 중복 제거, features/workspace/onlineMembers.ts).
  * 5. 본문 영역은 flex 세로 칸이고 남은 높이를 채운다(flex-1, min-h-0). 탭 화면 맨 바깥은 flex-1로 두면 된다.
@@ -25,7 +24,7 @@ import type { MemberColorIndex } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import { useLoginMember } from '../../auth/store'
-import { useChatRooms, useTeamMembers } from '../../chat/hooks'
+import { useTeamMembers } from '../../chat/hooks'
 import { useWorkspaceRealtime } from '../../chat/useWorkspaceRealtime'
 import type { WorkspaceOutletContext } from '../context'
 import {
@@ -52,13 +51,9 @@ const EMPTY_MEMBERS: WorkspaceOnlineMember[] = []
 
 interface WorkspaceLayoutProps {
   onlineMembers?: WorkspaceOnlineMember[]
-  chatUnreadCount?: number
 }
 
-export function WorkspaceLayout({
-  onlineMembers = EMPTY_MEMBERS,
-  chatUnreadCount = 0,
-}: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ onlineMembers = EMPTY_MEMBERS }: WorkspaceLayoutProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { pathname } = useLocation()
@@ -92,12 +87,7 @@ export function WorkspaceLayout({
   const pinned = usePinnedNotice(teamId, ready && !removed)
   const noticeUnread = useNoticeUnreadCount(teamId, ready && !removed)
   const refreshNoticeIndicators = useRefreshNoticeIndicators(teamId)
-  const chatRoomsQuery = useChatRooms(teamId, ready && !removed)
   const teamMembersQuery = useTeamMembers(teamId, ready && !removed)
-  const totalChatUnread = useMemo(() => {
-    if (!chatRoomsQuery.data) return chatUnreadCount
-    return chatRoomsQuery.data.reduce((sum, room) => sum + room.unreadCount, 0)
-  }, [chatRoomsQuery.data, chatUnreadCount])
 
   const realtime = useWorkspaceRealtime({
     teamId,
@@ -287,7 +277,6 @@ export function WorkspaceLayout({
       />
       <WorkspaceTabs
         basePath={basePath}
-        chatUnreadCount={totalChatUnread}
         noticeUnreadCount={noticeUnread.data ?? 0}
         onExpandPinned={
           pinnedNotice && pinnedCollapsed ? () => setPinnedCollapsed(false) : undefined

@@ -125,7 +125,6 @@ export default function WorkspacePreviewPage() {
         />
         <WorkspaceTabs
           basePath={BASE_PATH}
-          chatUnreadCount={3}
           noticeUnreadCount={12}
           onExpandPinned={pinnedCollapsed ? () => setPinnedCollapsed(false) : undefined}
         />
@@ -154,7 +153,6 @@ export default function WorkspacePreviewPage() {
         />
         <WorkspaceTabs
           basePath={BASE_PATH}
-          chatUnreadCount={0}
           noticeUnreadCount={1}
           onExpandPinned={sampleCollapsed ? () => setSampleCollapsed(false) : undefined}
         />
@@ -181,7 +179,7 @@ export default function WorkspacePreviewPage() {
           onlineMembers={[MEMBERS[0], MEMBERS[2]]}
           onBack={noop}
         />
-        <WorkspaceTabs basePath={BASE_PATH} chatUnreadCount={0} noticeUnreadCount={0} />
+        <WorkspaceTabs basePath={BASE_PATH} noticeUnreadCount={0} />
         <PinnedNoticeBanner notice={null} collapsed={false} onCollapse={noop} />
       </section>
 
