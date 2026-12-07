@@ -58,7 +58,8 @@ export function useNoticeDialog({ basePath, selectedId, showToast }: NoticeDialo
     form !== null &&
     (form.values.title !== form.initial.title ||
       form.values.content !== form.initial.content ||
-      form.values.pinned !== form.initial.pinned)
+      form.values.pinned !== form.initial.pinned ||
+      form.values.required !== form.initial.required)
 
   const lock = useRef(false)
   const mounted = useRef(true)

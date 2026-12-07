@@ -29,6 +29,7 @@ export function NoticeDetail({ notice, isLeftMember, actions }: NoticeDetailProp
     <article className={`px-6 pt-6 lg:px-10 lg:pt-10 ${LAUNCHER_SAFE_SCROLL_PB_CLASS}`}>
       <header className="flex flex-col-reverse gap-4 border-b border-divider pb-6 xl:flex-row xl:justify-between">
         <div className="flex min-w-0 flex-col items-start gap-2">
+          {notice.isRequired && <Badge variant="primary-soft">필수 공지</Badge>}
           {notice.isPinned && <Badge variant="primary-soft">상단 고정</Badge>}
           <h2 className="max-w-full text-title font-bold wrap-anywhere text-text">
             {notice.title}

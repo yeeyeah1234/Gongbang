@@ -10,7 +10,7 @@ interface NoticeEditorOptions {
   isWide: boolean
 }
 
-const EMPTY: NoticeCreateRequest = { title: '', content: '', pinned: false }
+const EMPTY: NoticeCreateRequest = { title: '', content: '', pinned: false, required: false }
 
 // NTC-02 작성, NTC-03 수정
 export function useNoticeEditor({ dialog, basePath, selectedId, isWide }: NoticeEditorOptions) {
@@ -46,7 +46,12 @@ export function useNoticeEditor({ dialog, basePath, selectedId, isWide }: Notice
 
   const saveNew = (values: NoticeCreateRequest) =>
     create.mutate(
-      { title: strip(values.title), content: strip(values.content), pinned: values.pinned },
+      {
+        title: strip(values.title),
+        content: strip(values.content),
+        pinned: values.pinned,
+        required: values.required ?? false,
+      },
       {
         // PC의 빈 화면(/notice)에서는 뒤로 가기에 남기지 않고, 1024px 미만 목록에서는 뒤로 가기로 목록 복귀 허용
         onSuccess: (noticeId) =>

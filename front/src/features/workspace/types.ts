@@ -34,6 +34,7 @@ export interface PinnedNotice {
   author: { memberId: number | null; nickname: string }
   createdAt: string
   editedAt: string | null
+  isRequired?: boolean
   isPinned: boolean
   isEdited: boolean
 }

@@ -12,7 +12,8 @@ public record NoticeListItemResponse(
         LocalDateTime createdAt,
         boolean isPinned,
         boolean isEdited,
-        boolean isUnread) {
+        boolean isUnread,
+        boolean isRequired) {
 
     /** 미리보기 최대 글자 수 (문자 단위). */
     public static final int PREVIEW_MAX_LENGTH = 100;
@@ -26,7 +27,8 @@ public record NoticeListItemResponse(
                 notice.getCreatedAt(),
                 notice.isPinned(),
                 notice.isEdited(),
-                unread);
+                unread,
+                notice.isRequired());
     }
 
     /** 첫 줄만, 최대 100자. 이모지가 반으로 잘리지 않게 문자(code point) 단위로 자른다. */

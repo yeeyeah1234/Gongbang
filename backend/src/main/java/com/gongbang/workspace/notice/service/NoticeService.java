@@ -54,9 +54,22 @@ public class NoticeService {
         Optional<Notice> unpinned = pinned ? unpinCurrent(teamId) : Optional.empty();
         Notice notice =
                 pinned
-                        ? saveAndFlushPinned(Notice.create(teamId, memberId, title, content, true))
+                        ? saveAndFlushPinned(
+                                Notice.create(
+                                        teamId,
+                                        memberId,
+                                        title,
+                                        content,
+                                        true,
+                                        request.requiredOrFalse()))
                         : noticeRepository.save(
-                                Notice.create(teamId, memberId, title, content, false));
+                                Notice.create(
+                                        teamId,
+                                        memberId,
+                                        title,
+                                        content,
+                                        false,
+                                        request.requiredOrFalse()));
 
         unpinned.ifPresent(old -> publishChanged(old, NoticeChangeType.UNPINNED));
         eventPublisher.publishEvent(new NoticeCreatedEvent(teamId, notice.getId(), memberId));

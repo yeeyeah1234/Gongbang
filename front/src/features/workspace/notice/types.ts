@@ -8,6 +8,7 @@ export interface NoticeListItemData {
   preview: string
   author: PinnedNotice['author']
   createdAt: string
+  isRequired?: boolean
   isPinned: boolean
   isEdited: boolean
   // 내가 쓴 공지는 항상 false
@@ -25,5 +26,6 @@ export interface NoticeUpdateRequest {
 
 // NTC-02 POST /api/teams/{teamId}/notices
 export interface NoticeCreateRequest extends NoticeUpdateRequest {
+  required?: boolean
   pinned: boolean
 }

@@ -266,7 +266,8 @@ const SETTING_ROWS: { type: SettingType; title: string; description: string }[] 
   {
     type: 'WORKSPACE',
     title: '워크스페이스',
-    description: '일정·새 공지·공모전 마감 임박을 알려드려요. (일정 알림 메일은 기본 꺼짐)',
+    description:
+      '일정·새 공지·공모전 마감 임박을 알려드려요. 팀장이 지정한 필수 공지는 설정과 관계없이 사이트 알림과 이메일로 전달돼요. (일정 알림 메일은 기본 꺼짐)',
   },
   {
     type: 'BOOKMARK_DEADLINE',

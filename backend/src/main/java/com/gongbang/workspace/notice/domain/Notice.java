@@ -49,6 +49,9 @@ public class Notice {
     @Column(name = "is_pinned", nullable = false)
     private boolean pinned;
 
+    @Column(name = "is_required", nullable = false)
+    private boolean required;
+
     // DB 기본값 CURRENT_TIMESTAMP로 채운다.
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -68,6 +71,18 @@ public class Notice {
     public static Notice create(
             Long teamId, Long authorId, String title, String content, boolean pinned) {
         return new Notice(teamId, authorId, title, content, pinned);
+    }
+
+    public static Notice create(
+            Long teamId,
+            Long authorId,
+            String title,
+            String content,
+            boolean pinned,
+            boolean required) {
+        Notice notice = new Notice(teamId, authorId, title, content, pinned);
+        notice.required = required;
+        return notice;
     }
 
     /** 제목·내용이 실제로 바뀌었을 때만 고치고 editedAt을 채운다. 바뀌었으면 true. */
