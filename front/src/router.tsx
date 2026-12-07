@@ -313,7 +313,11 @@ export const router = createBrowserRouter([
           { path: 'board-posts', element: <AdminOperationsPage kind="board-posts" /> },
           { path: 'contests', element: <AdminContestManagementPage /> },
           { path: 'activity-logs', element: <AdminActivityPage /> },
-          { path: 'login-unlock-votes', element: <AdminLoginUnlockPage /> },
+          { path: 'login-unlock-votes', element: <AdminLoginUnlockPage key="unlock" /> },
+          {
+            path: 'role-revocation-votes',
+            element: <AdminLoginUnlockPage key="revoke" roleRevocation />,
+          },
           { path: 'permissions', element: <AdminMembersPage /> },
         ],
       },

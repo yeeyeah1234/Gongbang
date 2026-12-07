@@ -13,6 +13,6 @@ public interface AdminLoginUnlockRepository extends JpaRepository<AdminLoginUnlo
     Optional<Long> targetId(@Param("id") Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select r from AdminLoginUnlock r where r.id = :id")
+    @Query("select r from AdminLoginUnlock r left join fetch r.votes where r.id = :id")
     Optional<AdminLoginUnlock> lock(@Param("id") Long id);
 }

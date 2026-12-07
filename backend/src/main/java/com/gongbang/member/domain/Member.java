@@ -74,8 +74,18 @@ public class Member {
     @Column(name = "login_restriction_version", nullable = false)
     private long loginRestrictionVersion;
 
+    @Column(name = "admin_role_version", nullable = false)
+    private long adminRoleVersion;
+
+    public void revokeAdmin() {
+        if (!isAdmin() || seniorAdmin) throw new IllegalStateException("일반관리자만 권한 회수할 수 있어요");
+        role = MemberRole.USER;
+        adminRoleVersion++;
+    }
+
     public void grantAdmin() {
         if (status != MemberStatus.ACTIVE) throw new IllegalStateException("활성 회원만 관리자 지정이 가능합니다");
+        if (this.role != MemberRole.ADMIN) adminRoleVersion++;
         this.role = MemberRole.ADMIN;
     }
 

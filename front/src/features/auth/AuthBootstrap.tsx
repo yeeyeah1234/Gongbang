@@ -24,12 +24,14 @@ export function AuthBootstrap({ children }: { children: ReactNode }) {
     if (!token || !current || !profile || current.memberId !== profile.memberId) return
     if (
       current.role !== profile.role ||
+      current.seniorAdmin !== profile.seniorAdmin ||
       current.nickname !== profile.nickname ||
       current.profileImageUrl !== profile.profileImageUrl
     ) {
       useAuthStore.getState().setMember({
         ...current,
         role: profile.role,
+        seniorAdmin: profile.seniorAdmin,
         nickname: profile.nickname,
         profileImageUrl: profile.profileImageUrl,
       })

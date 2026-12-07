@@ -1,3 +1,5 @@
+import { AdminBadge } from '../../features/admin/AdminBadge'
+import { Link } from 'react-router'
 import { MobileActionBar } from '../../components/layout/MobileActionBar'
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -377,12 +379,15 @@ function Operations({ kind, preview }: { kind: Kind; preview: boolean }) {
                       setFeedback('')
                     }}
                   >
-                    <div className="flex justify-between gap-3">
+                    <div className="flex flex-wrap items-start gap-3">
                       <span className="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]">
                         {item.title ??
                           item.nickname ??
                           `${labels[item.targetType ?? ''] ?? '신고'} #${item.id}`}
                       </span>
+                      {kind === 'members' && item.role === 'ADMIN' && (
+                        <AdminBadge label={item.seniorAdmin ? '총관리자' : '일반관리자'} />
+                      )}
                       {(item.deletedAt || item.status) && (
                         <span className="h-fit shrink-0 rounded-full border border-line-strong px-2 py-1 text-caption text-text-sub">
                           {item.deletedAt
@@ -624,6 +629,17 @@ function MemberDetail({ item, act }: { item: AdminItem; act: Act }) {
     <>
       <div className={panel}>
         <h2 className={adminSectionTitle}>회원 상세 · 로그인 잠금 관리</h2>
+        {item.role === 'ADMIN' && (
+          <AdminBadge label={item.seniorAdmin ? '총관리자' : '일반관리자'} />
+        )}
+        {item.role === 'ADMIN' && !item.seniorAdmin && item.canUnsuspendAdmin && (
+          <Link
+            className="rounded-button mt-4 inline-flex min-h-12 items-center justify-center border border-line-strong px-4 text-small font-bold text-primary"
+            to={`/admin/role-revocation-votes?targetId=${item.id}`}
+          >
+            관리자 권한 회수
+          </Link>
+        )}
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Info label="이메일">{item.email}</Info>
           <Info label="닉네임">{item.nickname}</Info>

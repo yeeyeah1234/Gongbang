@@ -1,3 +1,4 @@
+import { AdminBadge } from '../../features/admin/AdminBadge'
 import { MobileActionBar } from '../../components/layout/MobileActionBar'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useBlocker } from 'react-router'
@@ -298,7 +299,12 @@ function ProfileViewCard({ profile, onEdit }: { profile: MyProfile; onEdit: () =
       <div className="mt-6 flex items-center gap-5">
         <ProfilePhoto url={profile.profileImageUrl} name={profile.nickname} />
         <div className="min-w-0">
-          <p className="text-subheading font-bold text-text">{profile.nickname}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-subheading font-bold text-text">{profile.nickname}</p>
+            {profile.role === 'ADMIN' && (
+              <AdminBadge label={profile.seniorAdmin ? '총관리자' : '일반관리자'} />
+            )}
+          </div>
           <p className="text-small text-text-sub">
             {[profile.school, profile.major, gradeLabel(profile.grade)].filter(Boolean).join(' · ')}
           </p>

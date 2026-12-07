@@ -8,8 +8,8 @@ import type { LoginMemberInfo } from './types'
 // 로그인 직후·새로 고침 때 GNB에 쓸 내 정보 (API 명세서 MY-01: GNB도 /api/members/me 사용)
 export async function loadLoginMember() {
   const res = await apiClient.get<ApiResponse<LoginMemberInfo>>('/api/members/me')
-  const { memberId, nickname, profileImageUrl, role } = res.data.data
-  useAuthStore.getState().setMember({ memberId, nickname, profileImageUrl, role })
+  const { memberId, nickname, profileImageUrl, role, seniorAdmin } = res.data.data
+  useAuthStore.getState().setMember({ memberId, nickname, profileImageUrl, role, seniorAdmin })
 }
 
 // 앱을 켤 때 refresh 쿠키가 살아 있으면 로그인 상태를 되살린다
