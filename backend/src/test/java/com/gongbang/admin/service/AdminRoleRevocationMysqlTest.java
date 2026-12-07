@@ -146,6 +146,65 @@ class AdminRoleRevocationMysqlTest {
     }
 
     @Test
+    void voteSeesApprovalCommittedAfterItsInitialPermissionRead() {
+        Long id = request();
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            var result =
+                    new TransactionTemplate(tm)
+                            .execute(
+                                    status -> {
+                                        // 권한 조회로 스냅샷을 만든 뒤 다른 요청이 먼저 표를 제출한 상황.
+                                        jdbc.queryForObject(
+                                                "SELECT role FROM member WHERE id=?",
+                                                String.class,
+                                                ids.get(1));
+                                        try {
+                                            pool.submit(() -> votes.vote(ids.get(0), id, true))
+                                                    .get(10, TimeUnit.SECONDS);
+                                        } catch (Exception e) {
+                                            throw new RuntimeException(e);
+                                        }
+                                        return votes.vote(ids.get(1), id, true);
+                                    });
+            assertThat(result.approvals()).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void requestSeesRequestCommittedAfterItsInitialPermissionRead() {
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            new TransactionTemplate(tm)
+                    .executeWithoutResult(
+                            status -> {
+                                jdbc.queryForObject(
+                                        "SELECT role FROM member WHERE id=?",
+                                        String.class,
+                                        ids.get(1));
+                                try {
+                                    Long first =
+                                            pool.submit(this::request).get(10, TimeUnit.SECONDS);
+                                    assertThat(votes.request(ids.get(1), target, "중복 요청").id())
+                                            .isEqualTo(first);
+                                } catch (Exception e) {
+                                    throw new RuntimeException(e);
+                                }
+                            });
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT COUNT(*) FROM admin_role_revocation WHERE target_id=?",
+                                    Integer.class,
+                                    target))
+                    .isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void generalAdminsCannotRequestReadOrVoteAndSeniorsCannotBeTargets() {
         assertThatThrownBy(() -> votes.request(target, ids.get(0), "test"))
                 .isInstanceOf(BusinessException.class);

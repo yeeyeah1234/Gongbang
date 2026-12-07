@@ -95,6 +95,33 @@ class AdminLoginUnlockMysqlTest {
     }
 
     @Test
+    void voteSeesApprovalCommittedAfterItsInitialPermissionRead() {
+        Long id = request();
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            var result =
+                    new TransactionTemplate(tm)
+                            .execute(
+                                    status -> {
+                                        jdbc.queryForObject(
+                                                "SELECT role FROM member WHERE id=?",
+                                                String.class,
+                                                ids.get(2));
+                                        try {
+                                            pool.submit(() -> votes.vote(ids.get(1), id, true))
+                                                    .get(10, TimeUnit.SECONDS);
+                                        } catch (Exception e) {
+                                            throw new RuntimeException(e);
+                                        }
+                                        return votes.vote(ids.get(2), id, true);
+                                    });
+            assertThat(result.approvals()).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void fifthFailureCreatesOneRequestAndOneNotificationPerOtherSenior() {
         jdbc.update("UPDATE member SET login_fail_count=4 WHERE id=?", target);
         for (int i = 0; i < 2; i++)
