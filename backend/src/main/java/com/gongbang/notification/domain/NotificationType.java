@@ -31,6 +31,7 @@ public enum NotificationType {
     ADMIN_GRANTED(null, null, Category.NOTICE),
     ADMIN_LOGIN_UNLOCK(null, null, Category.NOTICE),
     ADMIN_ROLE_VOTE(null, null, Category.NOTICE),
+    ADMIN_ROLE_VOTE_RESULT(null, null, Category.NOTICE),
     POLICY_NOTICE(null, SendMode.IMMEDIATE, Category.NOTICE),
     BOARD_POST_NEW(SettingType.COMMUNITY_NEW, null, Category.NOTICE);
 

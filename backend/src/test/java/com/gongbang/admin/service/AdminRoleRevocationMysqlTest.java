@@ -39,6 +39,8 @@ class AdminRoleRevocationMysqlTest {
     @Autowired PlatformTransactionManager tm;
     @MockBean EmailDispatcher dispatcher;
     @MockBean EmailVerificationService verification;
+    @MockBean AdminRoleVoteExpiryScheduler expiryScheduler;
+    @Autowired com.gongbang.admin.repository.AdminRoleRevocationRepository requests;
     final List<Long> ids = new ArrayList<>();
     Long target;
     String email;
@@ -88,6 +90,37 @@ class AdminRoleRevocationMysqlTest {
         return jdbc.queryForObject("SELECT role FROM member WHERE id=?", String.class, target);
     }
 
+    void assertResults(Long requestId, String messagePart, boolean notifyTarget) {
+        for (Long receiver : ids) {
+            int expected = receiver.equals(target) && !notifyTarget ? 0 : 1;
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT COUNT(*) FROM notification WHERE receiver_id=? AND target_id=? AND type='ADMIN_ROLE_VOTE_RESULT'",
+                                    Integer.class,
+                                    receiver,
+                                    requestId))
+                    .isEqualTo(expected);
+            if (expected == 0) continue;
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT message FROM notification WHERE receiver_id=? AND target_id=? AND type='ADMIN_ROLE_VOTE_RESULT'",
+                                    String.class,
+                                    receiver,
+                                    requestId))
+                    .contains(messagePart);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT link_url FROM notification WHERE receiver_id=? AND target_id=? AND type='ADMIN_ROLE_VOTE_RESULT'",
+                                    String.class,
+                                    receiver,
+                                    requestId))
+                    .isEqualTo(
+                            receiver.equals(target)
+                                    ? "/mypage/profile"
+                                    : "/admin/role-revocation-votes?requestId=" + requestId);
+        }
+    }
+
     @Test
     void requestIsIdempotentAndNotifiesFiveSeniors() {
         Long id = request();
@@ -131,6 +164,8 @@ class AdminRoleRevocationMysqlTest {
             pool.shutdownNow();
         }
         assertThat(role()).isEqualTo("USER");
+        votes.completeExpired(id);
+        assertResults(id, "승인되어", true);
         assertThat(
                         jdbc.queryForObject(
                                 "SELECT COUNT(*) FROM admin_activity WHERE target_id=? AND action='ADMIN_REVOKED'",
@@ -225,12 +260,15 @@ class AdminRoleRevocationMysqlTest {
                 .isInstanceOf(BusinessException.class);
         votes.vote(ids.get(1), id, false);
         assertThat(votes.vote(ids.get(2), id, false).status()).isEqualTo("REJECTED");
+        votes.vote(ids.get(3), id, false);
+        assertResults(id, "부결되어", true);
         Long next = request();
         assertThat(next).isNotEqualTo(id);
         jdbc.update(
                 "UPDATE admin_role_revocation SET expires_at=NOW()-INTERVAL 1 HOUR WHERE id=?",
                 next);
         assertThat(votes.vote(ids.get(0), next, true).status()).isEqualTo("EXPIRED");
+        assertResults(next, "만료되어", true);
         assertThat(role()).isEqualTo("ADMIN");
     }
 
@@ -247,6 +285,7 @@ class AdminRoleRevocationMysqlTest {
                             m.grantAdmin();
                         });
         assertThat(votes.vote(ids.get(2), id, true).status()).isEqualTo("RESOLVED");
+        assertResults(id, "상태가 바뀌어", false);
         assertThat(role()).isEqualTo("ADMIN");
     }
 
@@ -260,5 +299,39 @@ class AdminRoleRevocationMysqlTest {
         assertThat(role()).isEqualTo("ADMIN");
         assertThatThrownBy(() -> votes.vote(ids.get(1), id, true))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void schedulerNotifiesExpiredVotesOnceWithoutAnyoneOpeningThePage() {
+        Long id = request();
+        jdbc.update(
+                "UPDATE admin_role_revocation SET expires_at=NOW()-INTERVAL 1 HOUR WHERE id=?", id);
+        var scheduler = new AdminRoleVoteExpiryScheduler(requests, votes);
+        scheduler.expire();
+        scheduler.expire();
+        assertResults(id, "만료되어", true);
+        assertThat(role()).isEqualTo("ADMIN");
+    }
+
+    @Test
+    void rollbackDoesNotKeepResultNotificationsOrRoleChange() {
+        Long id = request();
+        votes.vote(ids.get(0), id, true);
+        votes.vote(ids.get(1), id, true);
+        new TransactionTemplate(tm)
+                .executeWithoutResult(
+                        tx -> {
+                            votes.vote(ids.get(2), id, true);
+                            tx.setRollbackOnly();
+                        });
+        assertThat(role()).isEqualTo("ADMIN");
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT COUNT(*) FROM notification WHERE target_id=? AND type='ADMIN_ROLE_VOTE_RESULT'",
+                                Integer.class,
+                                id))
+                .isZero();
+        votes.vote(ids.get(2), id, true);
+        assertResults(id, "승인되어", true);
     }
 }

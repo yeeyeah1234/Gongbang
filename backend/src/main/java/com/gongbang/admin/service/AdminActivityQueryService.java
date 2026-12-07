@@ -36,7 +36,8 @@ public class AdminActivityQueryService {
     @Transactional(readOnly = true)
     public Page<Item> list(Long actor, String action, int page) {
         admins.requireAdmin(actor);
-        if (page < 0 || action.length() > 40) throw new BusinessException(ErrorCode.INVALID_INPUT);
+        if (page < 0 || page > Integer.MAX_VALUE / 20 || action.length() > 40)
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
         var pageable =
                 PageRequest.of(
                         page, 20, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));

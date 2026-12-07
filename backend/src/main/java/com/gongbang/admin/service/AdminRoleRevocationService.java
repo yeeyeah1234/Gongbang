@@ -55,7 +55,7 @@ public class AdminRoleRevocationService {
         for (var old : requests.findByTargetIdAndStatus(targetId, "PENDING")) {
             String status = status(old, target);
             if (status.equals("PENDING")) return item(old, target, actor);
-            old.finish(status);
+            finish(old, target, status);
         }
         var voters =
                 members.findByRoleAndStatus(MemberRole.ADMIN, MemberStatus.ACTIVE).stream()
@@ -88,7 +88,7 @@ public class AdminRoleRevocationService {
     @Transactional(readOnly = true)
     public Page<Item> list(Long actor, int page) {
         requireSenior(actor);
-        if (page < 0) throw invalid("페이지 번호를 확인해 주세요");
+        if (page < 0 || page > Integer.MAX_VALUE / 20) throw invalid("페이지 번호를 확인해 주세요");
         return requests.findAll(PageRequest.of(page, 20, Sort.by("id").descending()))
                 .map(r -> item(r, members.findById(r.getTargetId()).orElse(null), actor));
     }
@@ -113,7 +113,7 @@ public class AdminRoleRevocationService {
         if (!r.getVotes().containsKey(actor)) throw invalid("요청 당시 투표 대상자가 아니에요");
         String status = status(r, target);
         if (!status.equals("PENDING")) {
-            r.finish(status);
+            finish(r, target, status);
             return item(r, target, actor);
         }
         String decision = approve ? "APPROVE" : "REJECT", previous = r.getVotes().get(actor);
@@ -131,18 +131,56 @@ public class AdminRoleRevocationService {
         if (approvals(r) >= 3) {
             target.revokeAdmin();
             tokens.revokeAll(targetId, now());
-            r.finish("APPROVED");
+            finish(r, target, "APPROVED");
             audit.record(actor, "ADMIN_REVOKED", "MEMBER", targetId, r.getReason());
-            notifications.send(
-                    targetId,
-                    NotificationType.ADMIN_ROLE_VOTE,
-                    null,
-                    "MEMBER",
-                    targetId,
-                    "총관리자 3명의 승인으로 관리자 권한이 회수됐어요",
-                    "/mypage/profile");
-        } else if (count(r, "REJECT") >= 3) r.finish("REJECTED");
+        } else if (count(r, "REJECT") >= 3) finish(r, target, "REJECTED");
         return item(r, target, actor);
+    }
+
+    @Transactional
+    public void completeExpired(Long id) {
+        Long targetId = requests.targetId(id).orElse(null);
+        if (targetId == null) return;
+        Member target = members.findForRoleUpdate(targetId).orElse(null);
+        if (target == null) return;
+        var request = requests.lock(id).orElse(null);
+        if (request == null) return;
+        String status = status(request, target);
+        if (!"PENDING".equals(status)) finish(request, target, status);
+    }
+
+    // 요청 행 잠금 아래에서 PENDING -> 최종 상태 전환과 알림 저장을 같은 트랜잭션으로 처리한다.
+    private void finish(AdminRoleRevocation request, Member target, String status) {
+        if (!"PENDING".equals(request.getStatus())) return;
+        request.finish(status);
+        String result =
+                switch (status) {
+                    case "APPROVED" -> "승인되어 관리자 권한이 회수됐어요";
+                    case "REJECTED" -> "부결되어 관리자 권한을 유지해요";
+                    case "EXPIRED" -> "만료되어 관리자 권한을 회수하지 않았어요";
+                    default -> "대상 계정의 상태가 바뀌어 종료됐어요";
+                };
+        for (Long voter : request.getVotes().keySet()) {
+            if (!access.isSeniorAdmin(voter)) continue;
+            notifications.send(
+                    voter,
+                    NotificationType.ADMIN_ROLE_VOTE_RESULT,
+                    null,
+                    "ADMIN_ROLE_VOTE",
+                    request.getId(),
+                    target.getNickname() + "님의 권한 회수 투표가 " + result,
+                    "/admin/role-revocation-votes?requestId=" + request.getId());
+        }
+        if (!"RESOLVED".equals(status)) {
+            notifications.send(
+                    target.getId(),
+                    NotificationType.ADMIN_ROLE_VOTE_RESULT,
+                    null,
+                    "ADMIN_ROLE_VOTE",
+                    request.getId(),
+                    "관리자 권한 회수 투표가 " + result,
+                    "/mypage/profile");
+        }
     }
 
     private boolean eligible(Member m) {

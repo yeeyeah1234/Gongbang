@@ -48,7 +48,7 @@ export default function AdminLoginUnlockPage({
   const [page, setPage] = useState(0)
   const [params] = useSearchParams()
   const focusedId = Number(params.get('requestId'))
-  const targetId = Number(targetInput ?? params.get('targetId') ?? '')
+  const linkedTargetId = Number(params.get('targetId') ?? '')
   const [confirm, setConfirm] = useState<{ request: UnlockRequest; approve: boolean } | null>(null)
   const client = useQueryClient()
   const requests = useQuery({
@@ -64,7 +64,10 @@ export default function AdminLoginUnlockPage({
     retry: false,
   })
   const targets = (administrators.data ?? []).filter((member) => !member.seniorAdmin)
-  const selectedTarget = targets.find((member) => member.id === targetId)
+  const linkedTarget = targets.find((member) => member.id === linkedTargetId)
+  const targetName = targetInput ?? linkedTarget?.nickname ?? ''
+  const selectedTarget = targets.find((member) => member.nickname === targetName.trim())
+  const targetId = selectedTarget?.id ?? 0
   const focused = useQuery({
     queryKey: ['admin', endpoint, 'detail', focusedId],
     queryFn: () => readAdmin<UnlockRequest>(`${endpoint}/${focusedId}`),
@@ -122,28 +125,34 @@ export default function AdminLoginUnlockPage({
         >
           <h2 className="text-subheading font-bold">관리자 권한 회수 요청</h2>
           <p className="text-small text-text-sub">
-            권한을 회수할 일반관리자의 이름을 선택해 주세요. 요청만으로 권한이 바뀌지는 않습니다.
+            권한을 회수할 일반관리자의 닉네임을 입력해 주세요. 자동완성에서 이름을 고를 수 있으며,
+            요청만으로 권한이 바뀌지는 않습니다.
           </p>
           <label className="block text-small font-bold">
-            대상 일반관리자
-            <select
+            대상 일반관리자 이름
+            <input
               className="mt-2 block h-12 w-full rounded-input border border-line-input px-3"
+              type="text"
+              list="admin-revocation-names"
+              autoComplete="off"
+              maxLength={10}
+              placeholder={
+                administrators.isPending
+                  ? '관리자 명단을 불러오는 중…'
+                  : '일반관리자 닉네임을 입력해 주세요'
+              }
               required
               disabled={administrators.isPending || administrators.isError || create.isPending}
-              value={selectedTarget ? String(selectedTarget.id) : ''}
+              value={targetName}
               onChange={(e) => setTargetInput(e.target.value)}
-            >
-              <option value="">
-                {administrators.isPending
-                  ? '관리자 명단을 불러오는 중…'
-                  : '일반관리자를 선택해 주세요'}
-              </option>
-              {targets.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.nickname ?? '닉네임 없음'}
-                </option>
-              ))}
-            </select>
+            />
+            <datalist id="admin-revocation-names">
+              {targets
+                .filter((member) => member.nickname)
+                .map((member) => (
+                  <option key={member.id} value={member.nickname!} />
+                ))}
+            </datalist>
           </label>
           {administrators.isError && (
             <div role="alert" className="space-y-2 text-danger">
@@ -154,11 +163,14 @@ export default function AdminLoginUnlockPage({
           {administrators.isSuccess && targets.length === 0 && (
             <p className="text-small text-text-sub">권한 회수를 요청할 일반관리자가 없습니다.</p>
           )}
-          {administrators.isSuccess && targetId > 0 && !selectedTarget && targets.length > 0 && (
-            <p className="text-small text-text-sub">
-              이전에 선택한 계정은 현재 일반관리자 명단에 없습니다. 다시 선택해 주세요.
-            </p>
-          )}
+          {administrators.isSuccess &&
+            targetName.trim() &&
+            !selectedTarget &&
+            targets.length > 0 && (
+              <p className="text-small text-text-sub">
+                일치하는 일반관리자가 없습니다. 닉네임을 확인해 주세요.
+              </p>
+            )}
           <label className="block text-small font-bold">
             권한 회수 사유
             <textarea
