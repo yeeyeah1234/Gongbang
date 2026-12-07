@@ -6,6 +6,7 @@ import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.global.websocket.TeamEventPublisher;
 import com.gongbang.global.websocket.UserEventPublisher;
+import com.gongbang.member.domain.Member;
 import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.service.MemberLifecycleService;
 import com.gongbang.member.service.MemberService;
@@ -154,6 +155,14 @@ public class TeamMemberManagementService {
                 teamMemberRepository
                         .findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(teamId, targetMemberId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.NOT_TEAM_MEMBER));
+
+        // NET-06 ⑨: 이용 정지 중인 팀원은 팀을 관리할 수 없으므로 팀장을 넘기지 않는다.
+        if (memberService
+                .findActiveMember(targetMemberId)
+                .filter(Member::isSuspended)
+                .isPresent()) {
+            throw new BusinessException(ErrorCode.TARGET_SUSPENDED);
+        }
 
         currentLeader.changeRole(TeamRole.MEMBER);
         newLeader.changeRole(TeamRole.LEADER);

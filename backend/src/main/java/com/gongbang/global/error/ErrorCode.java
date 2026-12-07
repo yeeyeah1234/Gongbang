@@ -102,6 +102,7 @@ public enum ErrorCode {
     // 403 Forbidden
     NOT_TEAM_MEMBER(HttpStatus.FORBIDDEN, "NOT_TEAM_MEMBER", "팀원만 접근할 수 있습니다."),
     NOT_TEAM_LEADER(HttpStatus.FORBIDDEN, "NOT_TEAM_LEADER", "팀장만 접근할 수 있습니다."),
+    TARGET_SUSPENDED(HttpStatus.CONFLICT, "TARGET_SUSPENDED", "이용 정지된 회원에게는 팀장을 넘길 수 없어요"),
     // PST-006 ⑧ 문구
     NOT_POST_AUTHOR(HttpStatus.FORBIDDEN, "NOT_POST_AUTHOR", "모집글 작성자만 할 수 있어요"),
     // PST-006 ⑧, REC-002 ⑤ 문구

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.gongbang.chat.service.ChatMembershipService;
@@ -14,6 +15,7 @@ import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.global.websocket.TeamEventPublisher;
 import com.gongbang.global.websocket.UserEventPublisher;
+import com.gongbang.member.domain.Member;
 import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.service.MemberService;
 import com.gongbang.post.service.PostCommandService;
@@ -162,5 +164,30 @@ class TeamMemberManagementServiceTest {
         assertThat(nextLeader.getRole()).isEqualTo(TeamRole.LEADER);
         verify(chatRealtimeService).sendSystemMessage(10L, "수형님이 새로운 팀장이 되었습니다.");
         verify(teamEventPublisher).publish(10L, "LEADER_CHANGED", 2L, 1L);
+    }
+
+    @Test
+    @DisplayName("이용 정지 중인 팀원에게 팀장을 위임하면 409이고 역할이 그대로다")
+    void 정지회원_팀장위임_409() {
+        Team team = Team.create(100L, "공방팀");
+        ReflectionTestUtils.setField(team, "id", 10L);
+        TeamMember currentLeader = TeamMember.leader(team, 1L);
+        TeamMember target = TeamMember.member(team, 2L, 2);
+        Member suspended = mock(Member.class);
+
+        given(teamRepository.findByIdForUpdate(10L)).willReturn(Optional.of(team));
+        given(teamMemberRepository.findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(10L, 1L))
+                .willReturn(Optional.of(currentLeader));
+        given(teamMemberRepository.findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(10L, 2L))
+                .willReturn(Optional.of(target));
+        given(memberService.findActiveMember(2L)).willReturn(Optional.of(suspended));
+        given(suspended.isSuspended()).willReturn(true);
+
+        BusinessException ex =
+                assertThrows(BusinessException.class, () -> service.delegateLeader(10L, 1L, 2L));
+
+        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TARGET_SUSPENDED);
+        assertThat(currentLeader.getRole()).isEqualTo(TeamRole.LEADER);
+        assertThat(target.getRole()).isEqualTo(TeamRole.MEMBER);
     }
 }
