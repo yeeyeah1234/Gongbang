@@ -74,6 +74,16 @@ class MyRecruitingPostsMysqlTest {
 
     @AfterEach
     void tearDown() {
+        String teamsOfContest =
+                "SELECT t.id FROM team t JOIN recruit_post p ON p.id = t.post_id WHERE p.contest_id = ?";
+        jdbcTemplate
+                .queryForList(teamsOfContest, Long.class, contestId)
+                .forEach(
+                        teamId -> {
+                            jdbcTemplate.update(
+                                    "DELETE FROM team_member WHERE team_id = ?", teamId);
+                            jdbcTemplate.update("DELETE FROM team WHERE id = ?", teamId);
+                        });
         jdbcTemplate.update("DELETE FROM recruit_post WHERE contest_id = ?", contestId);
         jdbcTemplate.update("DELETE FROM contest WHERE id = ?", contestId);
     }
@@ -84,5 +94,29 @@ class MyRecruitingPostsMysqlTest {
         assertThat(postQueryService.getMyRecruitingPosts(AUTHOR_ID))
                 .extracting(RecruitPost::getId)
                 .containsExactly(newer, periodEnded, older);
+    }
+
+    @Test
+    @DisplayName("팀이 있으면 팀장에게만 보인다: 팀장을 넘긴 작성자에게서는 빠지고 새 팀장에게 나온다 (#255)")
+    void 팀장이_맡은_글() {
+        insertTeam(newer, OTHER_ID);
+        insertTeam(older, AUTHOR_ID);
+
+        assertThat(postQueryService.getMyRecruitingPosts(AUTHOR_ID))
+                .extracting(RecruitPost::getId)
+                .containsExactly(periodEnded, older);
+        assertThat(postQueryService.getMyRecruitingPosts(OTHER_ID))
+                .extracting(RecruitPost::getId)
+                .contains(newer)
+                .doesNotContain(older);
+    }
+
+    private void insertTeam(long postId, long leaderId) {
+        jdbcTemplate.update("INSERT INTO team (post_id, name) VALUES (?, '초대 테스트 팀')", postId);
+        long teamId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        jdbcTemplate.update(
+                "INSERT INTO team_member (team_id, member_id, role, color_index) VALUES (?, ?, 'LEADER', 1)",
+                teamId,
+                leaderId);
     }
 }

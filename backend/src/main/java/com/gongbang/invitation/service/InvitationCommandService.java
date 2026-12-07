@@ -18,6 +18,7 @@ import com.gongbang.post.domain.PostStatus;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.dto.TeamJoinResult;
 import com.gongbang.post.service.PostCommandService;
+import com.gongbang.post.service.PostManagerService;
 import com.gongbang.post.service.PostMembershipService;
 import com.gongbang.post.service.PostQueryService;
 import com.gongbang.post.service.TeamJoinService;
@@ -41,6 +42,7 @@ public class InvitationCommandService {
     private final PostCommandService postCommandService;
     private final PostQueryService postQueryService;
     private final PostMembershipService postMembershipService;
+    private final PostManagerService postManagerService;
     private final TeamJoinService teamJoinService;
     private final InvitationCancelService invitationCancelService;
     private final MemberService memberService;
@@ -48,7 +50,7 @@ public class InvitationCommandService {
     private final NotificationService notificationService;
 
     /**
-     * 모집글 작성자(팀장)가 다른 활성 회원에게 팀 초대를 보낸다 (`POST /api/invitations`).
+     * 팀장(팀이 없으면 모집글 작성자)이 다른 활성 회원에게 팀 초대를 보낸다 (`POST /api/invitations`).
      *
      * <p>거절·취소·퇴장 후 재초대하는 경우 기존 행(`UQ (post_id, invitee_id)`)을 `PENDING`으로 되돌린다.
      */
@@ -62,9 +64,7 @@ public class InvitationCommandService {
         }
 
         RecruitPost post = postQueryService.getActivePost(request.postId());
-        if (!post.getAuthorId().equals(inviterId)) {
-            throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
-        }
+        postManagerService.requireManager(post, inviterId);
         if (!post.isRecruiting()) {
             throw new BusinessException(ErrorCode.POST_COMPLETED);
         }

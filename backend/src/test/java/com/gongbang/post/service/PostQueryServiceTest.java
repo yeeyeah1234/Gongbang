@@ -28,6 +28,7 @@ import com.gongbang.post.dto.MyPostItemResponse;
 import com.gongbang.post.dto.PostListItemResponse;
 import com.gongbang.post.repository.RecruitPostRepository;
 import com.gongbang.post.repository.RecruitPostSearchRepository;
+import com.gongbang.team.service.TeamService;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -60,6 +61,8 @@ class PostQueryServiceTest {
     @Mock private ContestLookupService contestLookupService;
     @Mock private MemberService memberService;
     @Mock private CommentCountService commentCountService;
+    @Mock private TeamService teamService;
+    @Mock private PostManagerService postManagerService;
 
     private PostQueryService postQueryService;
 
@@ -71,7 +74,9 @@ class PostQueryServiceTest {
                         contestLookupService,
                         memberService,
                         commentCountService,
-                        recruitPostSearchRepository);
+                        recruitPostSearchRepository,
+                        teamService,
+                        postManagerService);
         // 닉네임을 보지 않는 테스트용 기본값
         lenient()
                 .when(memberService.getProfileSummaries(anyCollection()))
@@ -345,11 +350,9 @@ class PostQueryServiceTest {
     @DisplayName("팀 초대 모달용 내 모집중 글은 모집중·삭제 안 된 글을 최신순으로 저장소에 요청한다 (NET-02, INT-005 ④)")
     void 내_모집중_글() {
         RecruitPost post = contestPost(1L, 3L);
-        given(
-                        recruitPostRepository
-                                .findByAuthorIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
-                                        7L, PostStatus.RECRUITING))
+        given(recruitPostRepository.findByAuthorIdOrIds(7L, List.of(), PostStatus.RECRUITING))
                 .willReturn(List.of(post));
+        given(postManagerService.managerId(post)).willReturn(7L);
 
         assertThat(postQueryService.getMyRecruitingPosts(7L)).containsExactly(post);
     }

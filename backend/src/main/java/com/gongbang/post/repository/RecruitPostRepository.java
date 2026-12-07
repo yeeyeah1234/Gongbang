@@ -5,6 +5,7 @@ import com.gongbang.post.domain.RecruitPost;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -41,9 +42,16 @@ public interface RecruitPostRepository extends JpaRepository<RecruitPost, Long> 
     List<Long> findIdsByAuthorIdAndStatus(
             @Param("authorId") Long authorId, @Param("status") PostStatus status);
 
-    /** NET-02 팀 초대 모달: 내가 쓴 삭제되지 않은 글 중 주어진 상태의 글, 최신순. */
-    List<RecruitPost> findByAuthorIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
-            Long authorId, PostStatus status);
+    /** NET-02 팀 초대 모달 후보: 내가 썼거나 postIds에 든, 삭제되지 않은 주어진 상태의 글, 최신순. */
+    @Query(
+            "select p from RecruitPost p"
+                    + " where (p.authorId = :authorId or p.id in :postIds)"
+                    + " and p.status = :status and p.deletedAt is null"
+                    + " order by p.createdAt desc, p.id desc")
+    List<RecruitPost> findByAuthorIdOrIds(
+            @Param("authorId") Long authorId,
+            @Param("postIds") Collection<Long> postIds,
+            @Param("status") PostStatus status);
 
     /**
      * 목표·확정 인원을 바꾸는 처리(PST-003 수정, REC-004 수락 등)에서 모집글 행을 잠근다 (SELECT … FOR UPDATE, AGENTS.md 7).
