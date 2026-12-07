@@ -33,4 +33,19 @@ public record ContestBatchItem(
                 description,
                 normalizedHomepageUrl);
     }
+
+    /** 상세 본문만 바꾼 사본. 서비스에서 HTML 정화 후 저장할 때 쓴다. */
+    public ContestBatchItem withDescription(String sanitizedDescription) {
+        return new ContestBatchItem(
+                sourceUrl,
+                sourceSite,
+                title,
+                host,
+                categoryCode,
+                thumbnailUrl,
+                startDate,
+                deadline,
+                sanitizedDescription,
+                homepageUrl);
+    }
 }
