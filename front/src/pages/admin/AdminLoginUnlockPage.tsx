@@ -23,6 +23,11 @@ interface RequestPage {
   content: UnlockRequest[]
   totalPages: number
 }
+interface Administrator {
+  id: number
+  nickname: string | null
+  seniorAdmin: boolean
+}
 const statusNames: Record<string, string> = {
   PENDING: '투표 중',
   APPROVED: '로그인 제한 해제',
@@ -39,11 +44,11 @@ export default function AdminLoginUnlockPage({
   const endpoint = roleRevocation ? 'role-revocation-votes' : 'login-unlock-votes'
   const action = roleRevocation ? '관리자 권한 회수' : '로그인 제한 해제'
   const [reason, setReason] = useState('')
-  const [targetInput, setTargetInput] = useState('')
+  const [targetInput, setTargetInput] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [params] = useSearchParams()
   const focusedId = Number(params.get('requestId'))
-  const targetId = Number(targetInput || params.get('targetId'))
+  const targetId = Number(targetInput ?? params.get('targetId') ?? '')
   const [confirm, setConfirm] = useState<{ request: UnlockRequest; approve: boolean } | null>(null)
   const client = useQueryClient()
   const requests = useQuery({
@@ -52,6 +57,14 @@ export default function AdminLoginUnlockPage({
     refetchInterval: 10_000,
     retry: false,
   })
+  const administrators = useQuery({
+    queryKey: ['admin', 'administrators'],
+    queryFn: () => readAdmin<Administrator[]>('member-management/administrators'),
+    enabled: roleRevocation && requests.isSuccess,
+    retry: false,
+  })
+  const targets = (administrators.data ?? []).filter((member) => !member.seniorAdmin)
+  const selectedTarget = targets.find((member) => member.id === targetId)
   const focused = useQuery({
     queryKey: ['admin', endpoint, 'detail', focusedId],
     queryFn: () => readAdmin<UnlockRequest>(`${endpoint}/${focusedId}`),
@@ -103,25 +116,49 @@ export default function AdminLoginUnlockPage({
           className="space-y-4 rounded-card border border-line p-4 sm:p-6"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!create.isPending) create.mutate()
+            if (!create.isPending && selectedTarget && !administrators.isError && reason.trim())
+              create.mutate()
           }}
         >
           <h2 className="text-subheading font-bold">관리자 권한 회수 요청</h2>
           <p className="text-small text-text-sub">
-            회원 관리에서 대상을 선택하거나 일반관리자의 회원 번호를 입력해 주세요. 요청만으로
-            권한이 바뀌지는 않습니다.
+            권한을 회수할 일반관리자의 이름을 선택해 주세요. 요청만으로 권한이 바뀌지는 않습니다.
           </p>
           <label className="block text-small font-bold">
-            대상 회원 번호
-            <input
+            대상 일반관리자
+            <select
               className="mt-2 block h-12 w-full rounded-input border border-line-input px-3"
-              type="number"
-              min="1"
               required
-              value={targetInput || params.get('targetId') || ''}
+              disabled={administrators.isPending || administrators.isError || create.isPending}
+              value={selectedTarget ? String(selectedTarget.id) : ''}
               onChange={(e) => setTargetInput(e.target.value)}
-            />
+            >
+              <option value="">
+                {administrators.isPending
+                  ? '관리자 명단을 불러오는 중…'
+                  : '일반관리자를 선택해 주세요'}
+              </option>
+              {targets.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.nickname ?? '닉네임 없음'}
+                </option>
+              ))}
+            </select>
           </label>
+          {administrators.isError && (
+            <div role="alert" className="space-y-2 text-danger">
+              <p>{getErrorMessage(administrators.error, '관리자 명단을 불러오지 못했어요.')}</p>
+              <Button onClick={() => administrators.refetch()}>명단 다시 불러오기</Button>
+            </div>
+          )}
+          {administrators.isSuccess && targets.length === 0 && (
+            <p className="text-small text-text-sub">권한 회수를 요청할 일반관리자가 없습니다.</p>
+          )}
+          {administrators.isSuccess && targetId > 0 && !selectedTarget && targets.length > 0 && (
+            <p className="text-small text-text-sub">
+              이전에 선택한 계정은 현재 일반관리자 명단에 없습니다. 다시 선택해 주세요.
+            </p>
+          )}
           <label className="block text-small font-bold">
             권한 회수 사유
             <textarea
@@ -145,8 +182,9 @@ export default function AdminLoginUnlockPage({
           )}
           <Button
             type="submit"
+            variant="primary"
             disabled={
-              create.isPending || !Number.isSafeInteger(targetId) || targetId < 1 || !reason.trim()
+              create.isPending || !selectedTarget || administrators.isError || !reason.trim()
             }
           >
             관리자 권한 회수 투표 요청
@@ -231,7 +269,11 @@ export default function AdminLoginUnlockPage({
                   </p>
                 )}
                 <div className="flex gap-2">
-                  <Button disabled={vote.isPending} onClick={() => vote.mutate(confirm)}>
+                  <Button
+                    variant="primary"
+                    disabled={vote.isPending}
+                    onClick={() => vote.mutate(confirm)}
+                  >
                     투표 제출
                   </Button>
                   <Button disabled={vote.isPending} onClick={() => setConfirm(null)}>

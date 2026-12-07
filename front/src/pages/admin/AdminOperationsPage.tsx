@@ -630,15 +630,17 @@ function MemberDetail({ item, act }: { item: AdminItem; act: Act }) {
       <div className={panel}>
         <h2 className={adminSectionTitle}>회원 상세 · 로그인 잠금 관리</h2>
         {item.role === 'ADMIN' && (
-          <AdminBadge label={item.seniorAdmin ? '총관리자' : '일반관리자'} />
-        )}
-        {item.role === 'ADMIN' && !item.seniorAdmin && item.canUnsuspendAdmin && (
-          <Link
-            className="rounded-button mt-4 inline-flex min-h-12 items-center justify-center border border-line-strong px-4 text-small font-bold text-primary"
-            to={`/admin/role-revocation-votes?targetId=${item.id}`}
-          >
-            관리자 권한 회수
-          </Link>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <AdminBadge label={item.seniorAdmin ? '총관리자' : '일반관리자'} />
+            {!item.seniorAdmin && item.canUnsuspendAdmin && (
+              <Link
+                className="ml-auto inline-flex min-h-12 items-center justify-center rounded-full bg-primary px-4 text-small font-bold text-surface transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                to={`/admin/role-revocation-votes?targetId=${item.id}`}
+              >
+                관리자 권한 회수
+              </Link>
+            )}
+          </div>
         )}
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Info label="이메일">{item.email}</Info>
