@@ -47,6 +47,7 @@ class TeamLeaveMysqlTest {
     @Autowired private TeamService teamService;
     @Autowired private TeamMemberService teamMemberService;
     @Autowired private TeamLeaveService teamLeaveService;
+    @Autowired private TeamMemberManagementService managementService;
     @Autowired private ChatMembershipService chatMembershipService;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -242,6 +243,103 @@ class TeamLeaveMysqlTest {
                         Integer.class,
                         postId);
         assertThat(currentCount).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("팀장 위임과 그 팀원 강제 퇴장이 겹쳐도 팀장은 한 명 남는다")
+    void 위임과_강제퇴장이_겹쳐도_팀장은_한명() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            long leaderId = createMember();
+            long targetId = createMember();
+            long otherId = createMember();
+            long postId = createPost(leaderId, 4, 3, "RECRUITING");
+            long teamId = createTeamWithMembers(postId, leaderId, targetId, otherId);
+
+            List<Throwable> errors =
+                    runTogether(
+                            () -> managementService.delegateLeader(teamId, leaderId, targetId),
+                            () -> managementService.kickMember(teamId, leaderId, targetId));
+
+            assertThat(errors).hasSize(1).allMatch(BusinessException.class::isInstance);
+            assertThat(activeLeaderCount(teamId)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    @DisplayName("강제 퇴장과 팀 나가기가 겹치면 한쪽만 성공하고 500이 나지 않는다")
+    void 강제퇴장과_나가기가_겹치면_한쪽만_성공() throws Exception {
+        for (int round = 0; round < 20; round++) {
+            long leaderId = createMember();
+            long targetId = createMember();
+            // 짝수 회차는 2명 팀(확정 인원 하한), 홀수 회차는 3명 팀
+            boolean small = round % 2 == 0;
+            long[] members = small ? new long[] {targetId} : new long[] {targetId, createMember()};
+            long postId = createPost(leaderId, 4, members.length + 1, "RECRUITING");
+            long teamId = createTeamWithMembers(postId, leaderId, members);
+
+            List<Throwable> errors =
+                    runTogether(
+                            () -> managementService.kickMember(teamId, leaderId, targetId),
+                            () -> teamLeaveService.leaveTeam(teamId, targetId));
+
+            assertThat(errors)
+                    .hasSize(1)
+                    .allSatisfy(
+                            error ->
+                                    assertThat(error)
+                                            .isInstanceOfSatisfying(
+                                                    BusinessException.class,
+                                                    ex ->
+                                                            assertThat(ex.getErrorCode())
+                                                                    .isEqualTo(
+                                                                            ErrorCode
+                                                                                    .NOT_TEAM_MEMBER)));
+            assertThat(
+                            jdbcTemplate.queryForObject(
+                                    "SELECT current_count FROM recruit_post WHERE id = ?",
+                                    Integer.class,
+                                    postId))
+                    .isEqualTo(members.length);
+        }
+    }
+
+    private long createTeamWithMembers(long postId, long leaderId, long... memberIdsToAdd) {
+        long teamId = createTeamWithPost(postId, "동시성팀", leaderId);
+        chatMembershipService.createTeamRoom(teamId, leaderId);
+        for (long memberId : memberIdsToAdd) {
+            teamService.addMember(teamId, memberId);
+            chatMembershipService.addMemberToTeamRoom(teamId, memberId);
+        }
+        return teamId;
+    }
+
+    private int activeLeaderCount(long teamId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM team_member"
+                        + " WHERE team_id = ? AND role = 'LEADER' AND left_at IS NULL",
+                Integer.class,
+                teamId);
+    }
+
+    private List<Throwable> runTogether(Runnable first, Runnable second) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ConcurrentLinkedQueue<Throwable> errors = new ConcurrentLinkedQueue<>();
+        for (Runnable task : List.of(first, second)) {
+            executor.submit(
+                    () -> {
+                        try {
+                            start.await();
+                            task.run();
+                        } catch (Throwable t) {
+                            errors.add(t);
+                        }
+                    });
+        }
+        start.countDown();
+        executor.shutdown();
+        assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
+        return List.copyOf(errors);
     }
 
     private ConcurrentLeaveResult runConcurrentDoubleLeave(long teamId, long memberId)

@@ -79,17 +79,18 @@ public class TeamMemberManagementService {
                         .findById(teamId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        // 잠금 순서 준수: recruit_post FOR UPDATE -> team FOR UPDATE
-        int currentCount = postCommandService.decreaseCurrentCount(teamMeta.getPostId());
-        Team lockedTeam =
-                teamRepository
-                        .findByIdForUpdate(teamId)
-                        .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-
-        TeamMember target =
-                teamMemberRepository
-                        .findByTeamIdAndMemberIdAndLeftAtIsNull(teamId, targetMemberId)
-                        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_TEAM_MEMBER));
+        // 잠금 순서 준수: recruit_post FOR UPDATE -> team FOR UPDATE -> team_member FOR UPDATE
+        int currentCount;
+        try {
+            currentCount = postCommandService.decreaseCurrentCount(teamMeta.getPostId());
+        } catch (IllegalStateException e) {
+            // 2명 팀에서 대상이 먼저 나갔으면 확정 인원을 더 줄일 수 없다. 500 대신 최신 상태에 맞는 오류를 보낸다.
+            lockKickTarget(teamId, actorMemberId, targetMemberId);
+            throw e;
+        }
+        KickTarget locked = lockKickTarget(teamId, actorMemberId, targetMemberId);
+        Team lockedTeam = locked.team();
+        TeamMember target = locked.member();
 
         target.kick(LocalDateTime.now());
         chatMembershipService.removeMemberFromTeamRooms(teamId, targetMemberId);
@@ -104,6 +105,28 @@ public class TeamMemberManagementService {
 
         return new TeamMemberKickResponse(currentCount);
     }
+
+    /**
+     * 팀 행을 잠근 뒤 요청자가 아직 팀장인지, 대상이 아직 팀원인지 최신 커밋 상태로 다시 확인한다. 동시 팀장 위임·팀 나가기를 막는다. 일반 조회는 트랜잭션 시작 때의
+     * 값을 읽으므로 FOR UPDATE로 읽는다.
+     */
+    private KickTarget lockKickTarget(Long teamId, Long actorMemberId, Long targetMemberId) {
+        Team team =
+                teamRepository
+                        .findByIdForUpdate(teamId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        teamMemberRepository
+                .findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(teamId, actorMemberId)
+                .filter(actor -> actor.getRole() == TeamRole.LEADER)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_TEAM_LEADER));
+        TeamMember target =
+                teamMemberRepository
+                        .findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(teamId, targetMemberId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_TEAM_MEMBER));
+        return new KickTarget(team, target);
+    }
+
+    private record KickTarget(Team team, TeamMember member) {}
 
     /** NET-06 팀장 위임. 현재 팀장과 대상 팀원의 역할을 하나의 트랜잭션에서 맞바꾼다. */
     @Transactional
