@@ -102,7 +102,7 @@ export default function AdminDirectoryPage() {
                         {!senior && (
                           <Link
                             to={`/admin/role-revocation-votes?targetId=${member.id}`}
-                            className="rounded-button inline-flex min-h-11 shrink-0 items-center border border-line-strong px-4 text-small font-bold text-primary"
+                            className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-primary px-4 text-small font-bold text-surface transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                           >
                             관리자 권한 회수
                           </Link>
