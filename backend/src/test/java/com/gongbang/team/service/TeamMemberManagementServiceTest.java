@@ -108,7 +108,9 @@ class TeamMemberManagementServiceTest {
         given(teamRepository.findById(10L)).willReturn(Optional.of(team));
         given(postCommandService.decreaseCurrentCount(100L)).willReturn(3);
         given(teamRepository.findByIdForUpdate(10L)).willReturn(Optional.of(team));
-        given(teamMemberRepository.findByTeamIdAndMemberIdAndLeftAtIsNull(10L, 2L))
+        given(teamMemberRepository.findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(10L, 1L))
+                .willReturn(Optional.of(TeamMember.leader(team, 1L)));
+        given(teamMemberRepository.findByTeamIdAndMemberIdAndLeftAtIsNullForUpdate(10L, 2L))
                 .willReturn(Optional.of(target));
         given(memberService.displayName(2L)).willReturn("상현");
 
