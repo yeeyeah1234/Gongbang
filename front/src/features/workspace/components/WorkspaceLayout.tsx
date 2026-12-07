@@ -23,9 +23,12 @@ import { getApiError } from '../../../api/errors'
 import type { MemberColorIndex } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
-import { useLoginMember } from '../../auth/store'
+import { Toast } from '../../../components/ui/Toast'
+import { useTimedToast } from '../../../hooks/useTimedToast'
+import { useIsLoggedIn, useLoginMember } from '../../auth/store'
 import { useTeamMembers } from '../../chat/hooks'
 import { useWorkspaceRealtime } from '../../chat/useWorkspaceRealtime'
+import { NotificationBell } from '../../notification/components/NotificationBell'
 import type { WorkspaceOutletContext } from '../context'
 import {
   useNoticeUnreadCount,
@@ -60,7 +63,9 @@ export function WorkspaceLayout({ onlineMembers = EMPTY_MEMBERS }: WorkspaceLayo
   const teamIdParam = useParams().teamId ?? ''
   const teamId = Number(teamIdParam)
   const basePath = `${WORKSPACE_LIST_PATH}/${teamIdParam}`
+  const isLoggedIn = useIsLoggedIn()
   const loginMember = useLoginMember()
+  const toast = useTimedToast()
 
   const [removedState, setRemovedState] = useState<{
     teamId: number
@@ -266,31 +271,35 @@ export function WorkspaceLayout({ onlineMembers = EMPTY_MEMBERS }: WorkspaceLayo
     : null
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg lg:h-screen lg:overflow-hidden">
-      <WorkspaceHeader
-        teamName={summary.teamName}
-        contestTitle={summary.contestTitle}
-        deadline={summary.deadline}
-        self={self}
-        onlineMembers={resolvedOnlineMembers}
-        onBack={goList}
-      />
-      <WorkspaceTabs
-        basePath={basePath}
-        noticeUnreadCount={noticeUnread.data ?? 0}
-        onExpandPinned={
-          pinnedNotice && pinnedCollapsed ? () => setPinnedCollapsed(false) : undefined
-        }
-      />
-      <PinnedNoticeBanner
-        notice={pinnedNotice}
-        collapsed={pinnedCollapsed}
-        onCollapse={() => setPinnedCollapsed(true)}
-        to={pinnedNotice ? `${basePath}/notice/${pinnedNotice.noticeId}` : undefined}
-      />
-      <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col px-6 py-6 lg:px-12 xl:px-[120px]">
-        <Outlet context={context} />
-      </main>
-    </div>
+    <>
+      <div className="flex min-h-screen flex-col bg-bg lg:h-screen lg:overflow-hidden">
+        <WorkspaceHeader
+          teamName={summary.teamName}
+          contestTitle={summary.contestTitle}
+          deadline={summary.deadline}
+          self={self}
+          onlineMembers={resolvedOnlineMembers}
+          onBack={goList}
+          rightAction={isLoggedIn ? <NotificationBell onError={toast.show} /> : undefined}
+        />
+        <WorkspaceTabs
+          basePath={basePath}
+          noticeUnreadCount={noticeUnread.data ?? 0}
+          onExpandPinned={
+            pinnedNotice && pinnedCollapsed ? () => setPinnedCollapsed(false) : undefined
+          }
+        />
+        <PinnedNoticeBanner
+          notice={pinnedNotice}
+          collapsed={pinnedCollapsed}
+          onCollapse={() => setPinnedCollapsed(true)}
+          to={pinnedNotice ? `${basePath}/notice/${pinnedNotice.noticeId}` : undefined}
+        />
+        <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col px-6 py-6 lg:px-12 xl:px-[120px]">
+          <Outlet context={context} />
+        </main>
+      </div>
+      <Toast message={toast.message} />
+    </>
   )
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowLeftIcon } from '../../../components/icons/Icons'
 import { Badge } from '../../../components/ui/Badge'
 import { getDeadlineBadge } from '../deadline'
@@ -13,6 +14,8 @@ interface WorkspaceHeaderProps {
   // 실시간 접속자. 나를 넣어도 빼도 된다 (memberId로 중복 제거)
   onlineMembers: WorkspaceOnlineMember[]
   onBack: () => void
+  // 헤더 오른쪽 끝 추가 요소 (예: 알림 종). dev 미리보기에서는 넘기지 않는다
+  rightAction?: ReactNode
   // 미리보기·테스트용. 기본은 오늘
   today?: Date
 }
@@ -25,14 +28,14 @@ export function WorkspaceHeader({
   self,
   onlineMembers,
   onBack,
+  rightAction,
   today,
 }: WorkspaceHeaderProps) {
   const badge = getDeadlineBadge(deadline, today)
-  const title = contestTitle ? `${contestTitle} · ${teamName}` : teamName
 
   return (
     <header className="h-16 shrink-0 border-b border-divider bg-surface sm:h-24">
-      <div className="mx-auto flex h-full max-w-[1680px] items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:px-12 xl:px-[120px]">
+      <div className="mx-auto flex h-full max-w-[1680px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-12 xl:px-[120px]">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <button
             type="button"
@@ -43,21 +46,36 @@ export function WorkspaceHeader({
           >
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
-          <h1
-            className="min-w-0 truncate text-body font-bold text-text sm:text-subheading lg:text-heading"
-            title={title}
-          >
-            {title}
-          </h1>
-          {/* D-7부터 danger-soft, 그 전과 「종료」는 surface-sub */}
-          {badge && (
-            <Badge variant={badge.tone === 'danger' ? 'danger-soft' : 'surface-sub'}>
-              {badge.label}
-            </Badge>
-          )}
+          <div className="flex min-w-0 flex-1 flex-col justify-center">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <h1
+                className="min-w-0 truncate text-body font-bold text-text sm:text-subheading lg:text-heading"
+                title={teamName}
+              >
+                {teamName}
+              </h1>
+              {/* D-7부터 danger-soft, 그 전과 「종료」는 surface-sub */}
+              {badge && (
+                <Badge variant={badge.tone === 'danger' ? 'danger-soft' : 'surface-sub'}>
+                  {badge.label}
+                </Badge>
+              )}
+            </div>
+            {contestTitle && (
+              <p
+                className="mt-0.5 hidden min-w-0 truncate text-small font-normal text-text-sub sm:block"
+                title={contestTitle}
+              >
+                {contestTitle}
+              </p>
+            )}
+          </div>
         </div>
 
-        <WorkspacePresenceAvatars self={self} onlineMembers={onlineMembers} />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <WorkspacePresenceAvatars self={self} onlineMembers={onlineMembers} />
+          {rightAction && <div className="shrink-0">{rightAction}</div>}
+        </div>
       </div>
     </header>
   )
