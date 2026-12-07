@@ -6,7 +6,14 @@ import { textLength } from '../../notice/validation'
 import { EVENT_COLORS } from '../colors'
 import { timeOptions } from '../dates'
 import type { EventFormValues } from '../types'
-import { hasErrors, MEMO_MAX, TITLE_MAX, validateEventForm } from '../validation'
+import {
+  hasErrors,
+  MAX_DATE,
+  MEMO_MAX,
+  MIN_DATE,
+  TITLE_MAX,
+  validateEventForm,
+} from '../validation'
 
 interface EventFormModalProps {
   editing: boolean
@@ -129,15 +136,21 @@ export function EventFormModal({
             id="event-start-date"
             label="시작일"
             type="date"
+            min={MIN_DATE}
+            max={MAX_DATE}
             required
             readOnly={busy}
             value={values.startDate}
+            aria-invalid={Boolean(errors.startDate)}
+            errorText={errors.startDate}
             onChange={(event) => onChange({ startDate: event.target.value })}
           />
           <Input
             id="event-end-date"
             label="종료일"
             type="date"
+            min={MIN_DATE}
+            max={MAX_DATE}
             required
             readOnly={busy}
             value={values.endDate}

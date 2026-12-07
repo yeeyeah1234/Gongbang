@@ -2,14 +2,22 @@ package com.gongbang.workspace.calendar.repository;
 
 import com.gongbang.workspace.calendar.domain.CalendarEvent;
 import com.gongbang.workspace.calendar.domain.CalendarEventAutoType;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface CalendarEventRepository extends JpaRepository<CalendarEvent, Long> {
+
+    /** 수정·삭제에서 일정 행을 잠근다 (SELECT … FOR UPDATE, AGENTS.md 7). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from CalendarEvent e where e.id = :eventId")
+    Optional<CalendarEvent> findByIdForUpdate(@Param("eventId") Long eventId);
 
     List<CalendarEvent> findByAutoType(CalendarEventAutoType autoType);
 

@@ -92,7 +92,7 @@ public class CalendarEventService {
 
     private CalendarEvent findEvent(Long eventId) {
         return calendarEventRepository
-                .findById(eventId)
+                .findByIdForUpdate(eventId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
@@ -140,13 +140,20 @@ public class CalendarEventService {
                 // 종일은 「종료일 포함」: 둘 다 그날 00:00, 하루짜리는 시작 = 종료.
                 startAt = startAt.toLocalDate().atStartOfDay();
                 endAt = endAt.toLocalDate().atStartOfDay();
-                if (endAt.isBefore(startAt)) {
-                    throw new BusinessException(ErrorCode.INVALID_INPUT);
-                }
-            } else if (!endAt.isAfter(startAt)) {
+            }
+            requireInDateRange(startAt);
+            requireInDateRange(endAt);
+            if (allDay ? endAt.isBefore(startAt) : !endAt.isAfter(startAt)) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT);
             }
             return new EventValues(title, startAt, endAt, allDay, color, memo);
+        }
+
+        private static void requireInDateRange(LocalDateTime dateTime) {
+            if (dateTime.isBefore(CalendarEvent.MIN_DATE_TIME)
+                    || dateTime.isAfter(CalendarEvent.MAX_DATE_TIME)) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT);
+            }
         }
     }
 

@@ -32,6 +32,8 @@ public class CalendarEvent {
 
     public static final int TITLE_MAX_LENGTH = 30;
     public static final int MEMO_MAX_LENGTH = 200;
+    public static final LocalDateTime MIN_DATE_TIME = LocalDateTime.of(2000, 1, 1, 0, 0);
+    public static final LocalDateTime MAX_DATE_TIME = LocalDateTime.of(2099, 12, 31, 23, 59, 59);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
