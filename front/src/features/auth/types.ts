@@ -4,6 +4,7 @@ export interface LoginMemberInfo {
   nickname: string
   profileImageUrl: string | null
   role: 'USER' | 'ADMIN'
+  seniorAdmin?: boolean
 }
 
 export type VerificationPurpose = 'SIGNUP' | 'LOGIN' | 'RESET' | 'RESTORE'

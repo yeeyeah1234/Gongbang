@@ -8,6 +8,7 @@ import { commandAdmin, readAdmin } from '../../features/admin/operations'
 interface UnlockRequest {
   id: number
   targetId: number
+  reason?: string
   targetNickname: string
   status: string
   approvals: number
@@ -30,24 +31,46 @@ const statusNames: Record<string, string> = {
   EXPIRED: '만료 · 직접 인증 필요',
 }
 
-export default function AdminLoginUnlockPage() {
+export default function AdminLoginUnlockPage({
+  roleRevocation = false,
+}: {
+  roleRevocation?: boolean
+}) {
+  const endpoint = roleRevocation ? 'role-revocation-votes' : 'login-unlock-votes'
+  const action = roleRevocation ? '관리자 권한 회수' : '로그인 제한 해제'
+  const [reason, setReason] = useState('')
+  const [targetInput, setTargetInput] = useState('')
   const [page, setPage] = useState(0)
   const [params] = useSearchParams()
   const focusedId = Number(params.get('requestId'))
+  const targetId = Number(targetInput || params.get('targetId'))
   const [confirm, setConfirm] = useState<{ request: UnlockRequest; approve: boolean } | null>(null)
   const client = useQueryClient()
   const requests = useQuery({
-    queryKey: ['admin', 'login-unlock-votes', page],
-    queryFn: () => readAdmin<RequestPage>('login-unlock-votes', { page }),
+    queryKey: ['admin', endpoint, page],
+    queryFn: () => readAdmin<RequestPage>(endpoint, { page }),
     refetchInterval: 10_000,
     retry: false,
   })
   const focused = useQuery({
-    queryKey: ['admin', 'login-unlock-votes', 'detail', focusedId],
-    queryFn: () => readAdmin<UnlockRequest>(`login-unlock-votes/${focusedId}`),
+    queryKey: ['admin', endpoint, 'detail', focusedId],
+    queryFn: () => readAdmin<UnlockRequest>(`${endpoint}/${focusedId}`),
     enabled: Number.isSafeInteger(focusedId) && focusedId > 0,
     refetchInterval: 10_000,
     retry: false,
+  })
+  const create = useMutation({
+    mutationFn: () =>
+      commandAdmin({
+        path: endpoint,
+        method: 'post',
+        body: { targetId, reason },
+        label: '권한 회수 투표 요청',
+      }),
+    onSuccess: () => {
+      setReason('')
+      void client.invalidateQueries({ queryKey: ['admin', endpoint] })
+    },
   })
   const items = requests.data?.content ?? []
   const visible =
@@ -55,7 +78,7 @@ export default function AdminLoginUnlockPage() {
   const vote = useMutation({
     mutationFn: ({ request, approve }: { request: UnlockRequest; approve: boolean }) =>
       commandAdmin({
-        path: `login-unlock-votes/${request.id}/votes`,
+        path: `${endpoint}/${request.id}/votes`,
         method: 'post',
         body: { approve },
         label: '투표',
@@ -67,12 +90,69 @@ export default function AdminLoginUnlockPage() {
   })
   return (
     <section className="min-w-0 space-y-5">
-      <h1 className="text-heading font-bold">총관리자 로그인 해제 투표</h1>
+      <h1 className="text-heading font-bold">
+        {roleRevocation ? '관리자 권한 회수 투표' : '총관리자 로그인 해제 투표'}
+      </h1>
       <p className="text-small leading-relaxed text-text-sub">
-        비밀번호 5회 실패로 로그인 제한이 발생한 총관리자의 해제를 승인합니다. 본인을 제외한
-        총관리자 4명 중 3명이 찬성하면 즉시 해제됩니다. 승인 전이나 부결 시에도 당사자는 로그인
-        화면에서 이메일 인증을 할 수 있습니다. 비밀번호와 이용정지 상태는 변경하지 않습니다.
+        {roleRevocation
+          ? '일반관리자의 권한 회수를 총관리자 5명이 투표합니다. 요청자도 투표할 수 있으며 3명 찬성 시 일반회원으로 변경됩니다. 제출한 표는 변경할 수 없고 요청은 24시간 유효합니다. 총관리자는 회수 대상이 아닙니다.'
+          : '비밀번호 5회 실패로 로그인 제한이 발생한 총관리자의 해제를 승인합니다. 본인을 제외한 총관리자 4명 중 3명이 찬성하면 즉시 해제됩니다. 승인 전이나 부결 시에도 당사자는 로그인 화면에서 이메일 인증을 할 수 있습니다. 비밀번호와 이용정지 상태는 변경하지 않습니다.'}
       </p>
+      {roleRevocation && !requests.isPending && !requests.isError && (
+        <form
+          className="space-y-4 rounded-card border border-line p-4 sm:p-6"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!create.isPending) create.mutate()
+          }}
+        >
+          <h2 className="text-subheading font-bold">관리자 권한 회수 요청</h2>
+          <p className="text-small text-text-sub">
+            회원 관리에서 대상을 선택하거나 일반관리자의 회원 번호를 입력해 주세요. 요청만으로
+            권한이 바뀌지는 않습니다.
+          </p>
+          <label className="block text-small font-bold">
+            대상 회원 번호
+            <input
+              className="mt-2 block h-12 w-full rounded-input border border-line-input px-3"
+              type="number"
+              min="1"
+              required
+              value={targetInput || params.get('targetId') || ''}
+              onChange={(e) => setTargetInput(e.target.value)}
+            />
+          </label>
+          <label className="block text-small font-bold">
+            권한 회수 사유
+            <textarea
+              className="mt-2 block w-full rounded-input border border-line-input p-3"
+              rows={3}
+              required
+              maxLength={200}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          {create.isError && (
+            <p role="alert" className="text-danger">
+              {getErrorMessage(create.error)}
+            </p>
+          )}
+          {create.isSuccess && (
+            <p role="status" className="text-primary">
+              투표 요청을 등록했어요. 아래 목록에서 투표해 주세요.
+            </p>
+          )}
+          <Button
+            type="submit"
+            disabled={
+              create.isPending || !Number.isSafeInteger(targetId) || targetId < 1 || !reason.trim()
+            }
+          >
+            관리자 권한 회수 투표 요청
+          </Button>
+        </form>
+      )}
       <Button onClick={() => requests.refetch()} disabled={requests.isFetching}>
         새로고침
       </Button>
@@ -86,7 +166,7 @@ export default function AdminLoginUnlockPage() {
         </p>
       )}
       {requests.data?.content.length === 0 && (
-        <p className="border border-line p-6">로그인 해제 투표 요청이 없습니다.</p>
+        <p className="border border-line p-6">{action} 투표 요청이 없습니다.</p>
       )}
       <div className="space-y-4">
         {visible.map((r) => (
@@ -97,9 +177,18 @@ export default function AdminLoginUnlockPage() {
             <h2 className="text-subheading font-bold break-words">
               {r.targetNickname} · 요청 #{r.id}
             </h2>
+            {r.reason && <p className="text-small break-words">사유: {r.reason}</p>}
             <p className="text-small">
-              {statusNames[r.status] ?? r.status} · 찬성 {r.approvals}/{r.requiredApprovals} · 반대{' '}
-              {r.rejections}
+              {roleRevocation
+                ? ({
+                    PENDING: '투표 중',
+                    APPROVED: '관리자 권한 회수 완료',
+                    REJECTED: '부결',
+                    EXPIRED: '만료',
+                    RESOLVED: '대상 권한 변경',
+                  }[r.status] ?? r.status)
+                : (statusNames[r.status] ?? r.status)}{' '}
+              · 찬성 {r.approvals}/{r.requiredApprovals} · 반대 {r.rejections}
             </p>
             <p className="text-caption text-text-sub">
               요청 {r.createdAt.replace('T', ' ')} · 만료 {r.expiresAt.replace('T', ' ')} (한국
@@ -117,7 +206,7 @@ export default function AdminLoginUnlockPage() {
                     setConfirm({ request: r, approve: true })
                   }}
                 >
-                  해제 찬성
+                  {action} 찬성
                 </Button>
                 <Button
                   disabled={vote.isPending}
@@ -126,14 +215,14 @@ export default function AdminLoginUnlockPage() {
                     setConfirm({ request: r, approve: false })
                   }}
                 >
-                  해제 반대
+                  {action} 반대
                 </Button>
               </div>
             )}
             {confirm?.request.id === r.id && (
               <div className="space-y-3 bg-surface-sub p-4" role="group" aria-label="투표 확인">
                 <p>
-                  {r.targetNickname}님의 로그인 제한 해제에 {confirm.approve ? '찬성' : '반대'}
+                  {r.targetNickname}님의 {action}에 {confirm.approve ? '찬성' : '반대'}
                   할까요? 제출한 표는 변경할 수 없습니다.
                 </p>
                 {vote.isError && (

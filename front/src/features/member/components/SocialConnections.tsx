@@ -34,7 +34,7 @@ export function SocialConnections() {
     },
   })
   return (
-    <section className="space-y-6">
+    <section className="w-full min-w-0 space-y-6 rounded-card border border-line bg-surface p-4 sm:p-6">
       <h2 className="text-subheading font-bold">소셜 로그인 연결</h2>
       <p className="text-small text-text-sub">
         현재 계정에 카카오·구글 로그인을 추가할 수 있어요. 연결 후에는 해당 버튼으로 같은 계정에

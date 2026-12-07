@@ -22,7 +22,8 @@ public record MyProfileResponse(
         List<String> skillTags,
         String portfolioUrl,
         LocalDateTime createdAt,
-        boolean nicknameChangeRequired) {
+        boolean nicknameChangeRequired,
+        boolean seniorAdmin) {
 
     public static MyProfileResponse of(Member m, List<String> interestCodes) {
         return new MyProfileResponse(
@@ -41,6 +42,7 @@ public record MyProfileResponse(
                 List.copyOf(m.getSkillTags()),
                 m.getPortfolioUrl(),
                 m.getCreatedAt(),
-                m.isNicknameChangeRequired());
+                m.isNicknameChangeRequired(),
+                m.isSeniorAdmin());
     }
 }

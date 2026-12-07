@@ -1,3 +1,4 @@
+import { AdminBadge } from '../../admin/AdminBadge'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useLoginMember } from '../../auth/store'
@@ -31,13 +32,18 @@ export function MyPageLayout({
     <main className="mx-auto flex w-full max-w-[1680px] flex-col gap-8 px-4 pt-8 pb-[calc(112px+env(safe-area-inset-bottom))] md:px-6 md:py-12 lg:flex-row lg:px-12 xl:px-[120px]">
       <aside className="lg:w-[220px] lg:shrink-0">
         <h2 className="hidden text-heading font-bold text-text lg:block">마이페이지</h2>
-        <div className="mt-4 hidden rounded-input bg-surface-sub px-4 py-3 lg:block">
+        <div className="mt-4 rounded-input bg-surface-sub px-4 py-3 lg:block">
           <p className="text-body font-bold text-text">{member?.nickname ?? ''} 님</p>
+          {member?.role === 'ADMIN' && (
+            <div className="mt-2">
+              <AdminBadge label={member.seniorAdmin ? '총관리자' : '일반관리자'} />
+            </div>
+          )}
           <p className="text-caption text-text-sub">함께 도전하는 공간</p>
         </div>
         <nav
           aria-label="마이페이지 메뉴"
-          className="flex gap-2 overflow-x-auto border-b border-divider lg:mt-6 lg:flex-col lg:gap-0 lg:border-b-0"
+          className="grid grid-cols-2 gap-2 border-b border-divider sm:flex lg:mt-6 lg:flex-col lg:gap-0 lg:border-b-0"
         >
           {MENUS.map((menu) => (
             <NavLink

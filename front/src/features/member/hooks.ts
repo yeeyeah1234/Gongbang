@@ -38,6 +38,8 @@ function useSyncProfile() {
     if (member)
       useAuthStore.getState().setMember({
         ...member,
+        role: profile.role,
+        seniorAdmin: profile.seniorAdmin,
         nickname: profile.nickname,
         profileImageUrl: profile.profileImageUrl,
       })

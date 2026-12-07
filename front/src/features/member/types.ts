@@ -5,6 +5,7 @@ export interface MyProfile {
   email: string
   loginType: 'EMAIL' | 'KAKAO' | 'GOOGLE'
   role: 'USER' | 'ADMIN'
+  seniorAdmin?: boolean
   nickname: string
   profileImageUrl: string | null
   bio: string | null

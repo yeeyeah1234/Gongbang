@@ -22,7 +22,7 @@ export function AdminLayout() {
       </main>
     )
   return (
-    <AdminShell nickname={member.nickname}>
+    <AdminShell nickname={member.nickname} seniorAdmin={member.seniorAdmin}>
       <Outlet />
     </AdminShell>
   )
@@ -31,10 +31,12 @@ export function AdminLayout() {
 export function AdminShell({
   nickname,
   basePath = '/admin',
+  seniorAdmin = false,
   children,
 }: {
   nickname: string
   basePath?: string
+  seniorAdmin?: boolean
   children: ReactNode
 }) {
   const isWide = useIsWide()
@@ -73,15 +75,15 @@ export function AdminShell({
         )}
         {(isWide || menuOpen) && (
           <aside
-            className={`min-w-0 border-divider bg-surface pb-4 ${isWide ? 'w-52 shrink-0' : 'w-full border-b'}`}
+            className={`min-w-0 border-divider bg-surface pb-4 ${isWide ? 'w-64 shrink-0' : 'w-full border-b'}`}
           >
             <h1 className="mb-5 text-subheading font-bold">
               <span className="text-primary">관리자</span> 페이지
             </h1>
             <div className="mb-6 bg-surface-sub p-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <p className="min-w-0 text-body font-bold break-words">{nickname} 님</p>
-                <AdminBadge />
+                <AdminBadge label={seniorAdmin ? '총관리자' : '일반관리자'} />
               </div>
               <span className="text-caption text-text-sub">함께 도전하는 공간</span>
             </div>
@@ -98,18 +100,25 @@ export function AdminShell({
                 { path: 'board-posts', label: '커뮤니티·댓글 관리' },
                 { path: 'contests', label: '공모전 관리' },
                 { path: 'activity-logs', label: '관리자 활동 로그' },
-                { path: 'login-unlock-votes', label: '총관리자 로그인 해제 투표' },
+                ...(seniorAdmin
+                  ? [
+                      { path: 'login-unlock-votes', label: '로그인 해제 투표' },
+                      { path: 'role-revocation-votes', label: '관리자 권한 회수 투표' },
+                    ]
+                  : []),
               ].map((item) => (
                 <NavLink
                   onClick={() => setMenuOpen(false)}
                   key={item.path}
                   to={`${basePath}/${item.path}`}
                   className={({ isActive }) =>
-                    `flex items-center justify-between gap-2 px-3 py-3 text-small ${isActive ? 'bg-surface-sub font-bold text-text' : 'hover:bg-bg'}`
+                    `flex min-h-12 items-center justify-between gap-2 px-3 py-3 text-small ${isActive ? 'bg-surface-sub font-bold text-text' : 'hover:bg-bg'}`
                   }
                 >
-                  {item.label}
-                  <span aria-hidden="true">›</span>
+                  <span className="min-w-0 break-keep">{item.label}</span>
+                  <span aria-hidden="true" className="shrink-0">
+                    ›
+                  </span>
                 </NavLink>
               ))}
             </nav>

@@ -39,6 +39,14 @@ export default function AccountSettingsPage() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS.find((t) => t.key === params.get('tab'))?.key ?? 'password') as Tab
   const toast = useTimedToast()
+  useEffect(() => {
+    const root = document.documentElement
+    const previous = root.style.scrollbarGutter
+    root.style.scrollbarGutter = 'stable'
+    return () => {
+      root.style.scrollbarGutter = previous
+    }
+  }, [])
 
   return (
     <MyPageLayout breadcrumb="마이페이지 / 계정 설정" title="계정 설정">
@@ -83,7 +91,7 @@ export default function AccountSettingsPage() {
           </button>
         ))}
       </div>
-      <div className="mt-6">
+      <div className="mx-auto mt-6 w-full max-w-[960px] min-w-0">
         {tab === 'social' && <SocialConnections />}
         {tab === 'password' && <PasswordTab onToast={toast.show} />}
         {tab === 'notification' && (
@@ -159,7 +167,7 @@ function PasswordTab({ onToast }: { onToast: (m: string) => void }) {
 
   return (
     <form
-      className="mx-auto flex w-full max-w-[560px] flex-col gap-5 rounded-card border border-line bg-surface p-4 sm:p-6"
+      className="flex w-full min-w-0 flex-col gap-5 rounded-card border border-line bg-surface p-4 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -369,7 +377,7 @@ function NotificationSettingsTab({
     )
 
   return (
-    <div className="mx-auto w-full max-w-[960px]">
+    <div className="w-full min-w-0 rounded-card border border-line bg-surface p-4 sm:p-6">
       <MarketingConsentSetting onToast={onToast} />
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-input bg-surface-sub px-5 py-4">
         <div>
@@ -423,7 +431,7 @@ function NotificationSettingsTab({
           </p>
         </div>
       ) : (
-        <table className="mt-4 w-full border-collapse text-small">
+        <table className="mt-4 w-full table-fixed border-collapse text-small">
           <thead>
             <tr className="bg-surface-sub text-text-sub">
               <th className="px-5 py-3 text-left font-medium">알림 종류</th>
@@ -529,7 +537,7 @@ function WithdrawTab() {
       </div>
     )
   return (
-    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-6 rounded-card border border-line bg-surface p-4 sm:p-6">
       <div className="rounded-input border border-danger bg-danger-soft px-5 py-4">
         <p className="text-small font-bold text-danger">탈퇴 전에 꼭 확인해 주세요</p>
         <ul className="mt-2 flex flex-col gap-1 text-caption text-text">
