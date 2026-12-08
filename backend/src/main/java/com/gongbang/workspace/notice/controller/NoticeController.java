@@ -6,6 +6,7 @@ import com.gongbang.global.common.PageResponse;
 import com.gongbang.workspace.notice.dto.NoticeCreateRequest;
 import com.gongbang.workspace.notice.dto.NoticeDetailResponse;
 import com.gongbang.workspace.notice.dto.NoticeListItemResponse;
+import com.gongbang.workspace.notice.dto.NoticeReadStatusResponse;
 import com.gongbang.workspace.notice.dto.NoticeUnreadCountResponse;
 import com.gongbang.workspace.notice.dto.NoticeUpdateRequest;
 import com.gongbang.workspace.notice.service.NoticeQueryService;
@@ -74,6 +75,13 @@ public class NoticeController {
     public ApiResponse<NoticeDetailResponse> getNotice(
             @AuthenticationPrincipal LoginMember me, @PathVariable Long noticeId) {
         return ApiResponse.success(noticeQueryService.getNotice(me.getMemberId(), noticeId));
+    }
+
+    /** NTC-07 읽음 확인 (읽음 기록을 남기지 않는다). */
+    @GetMapping("/api/notices/{noticeId}/reads")
+    public ApiResponse<NoticeReadStatusResponse> getNoticeReads(
+            @AuthenticationPrincipal LoginMember me, @PathVariable Long noticeId) {
+        return ApiResponse.success(noticeQueryService.getNoticeReads(me.getMemberId(), noticeId));
     }
 
     /** NTC-04 수정. */

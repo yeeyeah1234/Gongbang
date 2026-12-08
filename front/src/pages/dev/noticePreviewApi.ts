@@ -100,6 +100,26 @@ function createHandler(view: PreviewView) {
     desiredRoles: [],
   }))
   const read = new Set<number>()
+  // NTC-07 미리보기 읽음 기록: noticeId -> (memberId -> 최초 readAt)
+  const readRecords = new Map<number, Map<number, string>>()
+  for (const notice of notices) {
+    const map = new Map<number, string>()
+    if (notice.noticeId === PINNED_ID || notice.noticeId % 2 === 0) {
+      map.set(OTHER_ID, daysAgo(0, '09:30'))
+    }
+    if (view !== 'member' && notice.noticeId % 3 === 0) {
+      map.set(MEMBER_ID, daysAgo(0, '10:15'))
+    }
+    if (map.size > 0) readRecords.set(notice.noticeId, map)
+  }
+  const markRead = (noticeId: number, memberId: number) => {
+    let map = readRecords.get(noticeId)
+    if (!map) {
+      map = new Map<number, string>()
+      readRecords.set(noticeId, map)
+    }
+    if (!map.has(memberId)) map.set(memberId, nowKst())
+  }
   const isUnread = (notice: NoticeDetailData) =>
     notice.author.memberId !== me && !read.has(notice.noticeId)
 
@@ -192,6 +212,41 @@ function createHandler(view: PreviewView) {
       return { status: 200, data: { items, page, size, totalCount: notices.length, hasNext } }
     }
 
+    if (url.endsWith('/reads')) {
+      const id = Number(url.split('/')[3])
+      const notice = notices.find((item) => item.noticeId === id)
+      if (!notice) return { status: 404, code: 'RESOURCE_NOT_FOUND' }
+      const targetIds = members
+        .map((member) => member.memberId)
+        .filter((memberId) => memberId !== notice.author.memberId)
+      const record = readRecords.get(id)
+      const readers = targetIds
+        .filter((memberId) => record?.has(memberId))
+        .map((memberId) => ({
+          memberId,
+          nickname: NICKNAMES[memberId] ?? '탈퇴한 사용자',
+          readAt: record!.get(memberId)!,
+        }))
+        .sort((a, b) => a.readAt.localeCompare(b.readAt) || a.memberId - b.memberId)
+      const readSet = new Set(readers.map((reader) => reader.memberId))
+      const unreaders = targetIds
+        .filter((memberId) => !readSet.has(memberId))
+        .map((memberId) => ({
+          memberId,
+          nickname: NICKNAMES[memberId] ?? '탈퇴한 사용자',
+        }))
+        .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko') || a.memberId - b.memberId)
+      return {
+        status: 200,
+        data: {
+          readCount: readers.length,
+          totalCount: targetIds.length,
+          readers: isLeader ? readers : null,
+          unreaders: isLeader ? unreaders : null,
+        },
+      }
+    }
+
     const id = Number(url.split('/').pop())
     if (id === OTHER_TEAM_ID && notices[0])
       return { status: 200, data: { ...notices[0], noticeId: id, teamId: 7 } }
@@ -199,6 +254,7 @@ function createHandler(view: PreviewView) {
     const notice = notices.find((item) => item.noticeId === id)
     if (!notice) return { status: 404, code: 'RESOURCE_NOT_FOUND' }
     read.add(id)
+    markRead(id, me)
     return { status: 200, data: { ...notice } }
   }
 }

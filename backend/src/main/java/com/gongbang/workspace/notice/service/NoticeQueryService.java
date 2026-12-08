@@ -3,15 +3,19 @@ package com.gongbang.workspace.notice.service;
 import com.gongbang.global.common.PageResponse;
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
+import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.service.MemberService;
 import com.gongbang.team.service.TeamMemberService;
 import com.gongbang.workspace.notice.domain.Notice;
+import com.gongbang.workspace.notice.domain.NoticeRead;
 import com.gongbang.workspace.notice.dto.NoticeAuthor;
 import com.gongbang.workspace.notice.dto.NoticeDetailResponse;
 import com.gongbang.workspace.notice.dto.NoticeListItemResponse;
+import com.gongbang.workspace.notice.dto.NoticeReadStatusResponse;
 import com.gongbang.workspace.notice.dto.NoticeUnreadCountResponse;
 import com.gongbang.workspace.notice.repository.NoticeReadRepository;
 import com.gongbang.workspace.notice.repository.NoticeRepository;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -110,7 +114,77 @@ public class NoticeQueryService {
         return new NoticeUnreadCountResponse(noticeRepository.countUnread(teamId, memberId));
     }
 
+    /**
+     * NTC-07 공지 읽음 확인. 읽음 기록을 남기지 않는다.
+     *
+     * <p>공지를 먼저 찾고(없으면 404) 공지의 팀으로 팀원인지 본다. 대상은 현재 팀원 중 작성자를 뺀 사람이며, 팀장에게만 읽은·안 읽은 목록을 내려준다.
+     */
+    @Transactional(readOnly = true)
+    public NoticeReadStatusResponse getNoticeReads(Long memberId, Long noticeId) {
+        Notice notice =
+                noticeRepository
+                        .findById(noticeId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        Long teamId = notice.getTeamId();
+        teamMemberService.requireMember(teamId, memberId);
+
+        Long authorId = notice.getAuthorId();
+        List<Long> targetMemberIds =
+                teamMemberService.findActiveMemberIds(teamId).stream()
+                        .filter(id -> !Objects.equals(id, authorId))
+                        .toList();
+        int totalCount = targetMemberIds.size();
+        boolean leader = teamMemberService.isLeader(teamId, memberId);
+
+        if (targetMemberIds.isEmpty()) {
+            return leader
+                    ? new NoticeReadStatusResponse(0, 0, List.of(), List.of())
+                    : new NoticeReadStatusResponse(0, 0, null, null);
+        }
+
+        List<NoticeRead> reads =
+                noticeReadRepository.findByNoticeIdAndMemberIdInOrderByReadAtAsc(
+                        notice.getId(), targetMemberIds);
+        int readCount = reads.size();
+        if (!leader) {
+            return new NoticeReadStatusResponse(readCount, totalCount, null, null);
+        }
+
+        Map<Long, MemberProfileSummary> profiles =
+                memberService.getProfileSummaries(targetMemberIds);
+        List<NoticeReadStatusResponse.Reader> readers =
+                reads.stream()
+                        .map(
+                                read -> {
+                                    Long readerId = read.getId().getMemberId();
+                                    return new NoticeReadStatusResponse.Reader(
+                                            readerId,
+                                            nicknameOf(profiles, readerId),
+                                            read.getReadAt());
+                                })
+                        .toList();
+        Set<Long> readMemberIds =
+                reads.stream().map(read -> read.getId().getMemberId()).collect(Collectors.toSet());
+        List<NoticeReadStatusResponse.Unreader> unreaders =
+                targetMemberIds.stream()
+                        .filter(id -> !readMemberIds.contains(id))
+                        .map(
+                                id ->
+                                        new NoticeReadStatusResponse.Unreader(
+                                                id, nicknameOf(profiles, id)))
+                        .sorted(
+                                Comparator.comparing(NoticeReadStatusResponse.Unreader::nickname)
+                                        .thenComparing(NoticeReadStatusResponse.Unreader::memberId))
+                        .toList();
+        return new NoticeReadStatusResponse(readCount, totalCount, readers, unreaders);
+    }
+
     // ---------- 내부 ----------
+
+    private static String nicknameOf(Map<Long, MemberProfileSummary> profiles, Long memberId) {
+        MemberProfileSummary profile = profiles.get(memberId);
+        return profile != null && profile.nickname() != null ? profile.nickname() : WITHDRAWN_NAME;
+    }
 
     private Set<Long> readNoticeIds(Long memberId, List<Notice> notices) {
         if (notices.isEmpty()) {
