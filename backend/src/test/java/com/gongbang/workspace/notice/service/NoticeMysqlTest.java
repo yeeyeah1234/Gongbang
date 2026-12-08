@@ -8,6 +8,7 @@ import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.team.service.TeamService;
 import com.gongbang.workspace.notice.dto.NoticeCreateRequest;
 import com.gongbang.workspace.notice.dto.NoticeListItemResponse;
+import com.gongbang.workspace.notice.dto.NoticeReadStatusResponse;
 import com.gongbang.workspace.notice.dto.NoticeUpdateRequest;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -574,5 +575,81 @@ class NoticeMysqlTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    @DisplayName("NTC-07 읽음 확인: 팀원 3명 중 2명 읽음, 1명 나감 시 1씩 감소, 작성자 읽음은 제외")
+    void 공지_읽음_확인_집계와_나간_팀원_및_작성자_제외() {
+        // 기존 setUp에서 leaderId + readerId가 있고, ACTIVE 회원 2명을 더 만들어 팀원 3명 구성
+        long reader2 = member();
+        long unreadMember = member();
+        teamService.addMember(teamId, reader2);
+        teamService.addMember(teamId, unreadMember);
+
+        long noticeId = create(teamId, "읽음 확인 공지", false);
+
+        // 1. 2명만 읽음 (readAt 오래된 순 확인을 위해 시각을 명시적으로 구분)
+        noticeQueryService.getNotice(readerId, noticeId);
+        noticeQueryService.getNotice(reader2, noticeId);
+        jdbcTemplate.update(
+                "UPDATE notice_read SET read_at = '2026-12-08 10:00:00'"
+                        + " WHERE notice_id = ? AND member_id = ?",
+                noticeId,
+                readerId);
+        jdbcTemplate.update(
+                "UPDATE notice_read SET read_at = '2026-12-08 10:05:00'"
+                        + " WHERE notice_id = ? AND member_id = ?",
+                noticeId,
+                reader2);
+
+        NoticeReadStatusResponse forLeader = noticeQueryService.getNoticeReads(leaderId, noticeId);
+        assertThat(forLeader.readCount()).isEqualTo(2);
+        assertThat(forLeader.totalCount()).isEqualTo(3);
+        assertThat(forLeader.readers())
+                .extracting(NoticeReadStatusResponse.Reader::memberId)
+                .containsExactly(readerId, reader2);
+        assertThat(forLeader.readers())
+                .allSatisfy(
+                        reader -> {
+                            assertThat(reader.nickname()).isNotBlank();
+                            assertThat(reader.readAt()).isNotNull();
+                        });
+        assertThat(forLeader.unreaders())
+                .extracting(NoticeReadStatusResponse.Unreader::memberId)
+                .containsExactly(unreadMember);
+
+        // 일반 팀원에게는 목록을 내려주지 않는다
+        NoticeReadStatusResponse forMember = noticeQueryService.getNoticeReads(readerId, noticeId);
+        assertThat(forMember.readCount()).isEqualTo(2);
+        assertThat(forMember.totalCount()).isEqualTo(3);
+        assertThat(forMember.readers()).isNull();
+        assertThat(forMember.unreaders()).isNull();
+
+        // 2. 읽은 팀원 1명이 나감(left_at 설정) → readCount·totalCount 모두 1씩 감소
+        jdbcTemplate.update(
+                "UPDATE team_member SET left_at = NOW() WHERE team_id = ? AND member_id = ?",
+                teamId,
+                readerId);
+        NoticeReadStatusResponse afterLeave = noticeQueryService.getNoticeReads(leaderId, noticeId);
+        assertThat(afterLeave.readCount()).isEqualTo(1);
+        assertThat(afterLeave.totalCount()).isEqualTo(2);
+        assertThat(afterLeave.readers())
+                .extracting(NoticeReadStatusResponse.Reader::memberId)
+                .containsExactly(reader2);
+        assertThat(afterLeave.unreaders())
+                .extracting(NoticeReadStatusResponse.Unreader::memberId)
+                .containsExactly(unreadMember);
+
+        // 3. 작성자가 상세를 열어 notice_read가 생겨도 readCount·readers에 안 들어감
+        noticeQueryService.getNotice(leaderId, noticeId);
+        assertThat(readCount(noticeId)).isEqualTo(3);
+
+        NoticeReadStatusResponse afterAuthorRead =
+                noticeQueryService.getNoticeReads(leaderId, noticeId);
+        assertThat(afterAuthorRead.readCount()).isEqualTo(1);
+        assertThat(afterAuthorRead.totalCount()).isEqualTo(2);
+        assertThat(afterAuthorRead.readers())
+                .extracting(NoticeReadStatusResponse.Reader::memberId)
+                .containsExactly(reader2);
     }
 }

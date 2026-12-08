@@ -4,6 +4,7 @@ import type {
   NoticeCreateRequest,
   NoticeDetailData,
   NoticeListItemData,
+  NoticeReadStatusData,
   NoticeUpdateRequest,
 } from './types'
 
@@ -22,6 +23,12 @@ export async function fetchNotices(teamId: number, page: number) {
 // NTC-01 ⑥ 상세. 이 호출이 읽음 기록을 남기므로 미리 불러오기(prefetch)에 쓰지 않는다
 export async function fetchNotice(noticeId: number) {
   return (await apiClient.get<ApiResponse<NoticeDetailData>>(`/api/notices/${noticeId}`)).data.data
+}
+
+// NTC-07 읽음 확인 (읽음 기록을 남기지 않는다)
+export async function fetchNoticeReads(noticeId: number) {
+  return (await apiClient.get<ApiResponse<NoticeReadStatusData>>(`/api/notices/${noticeId}/reads`))
+    .data.data
 }
 
 // NTC-02 작성. 새 공지 ID를 돌려준다

@@ -14,6 +14,7 @@ import {
   createNotice,
   deleteNotice,
   fetchNotice,
+  fetchNoticeReads,
   fetchNotices,
   pinNotice,
   unpinNotice,
@@ -32,6 +33,8 @@ export const noticeKeys = {
   details: (teamId: number) => [...workspaceKeys.notice(teamId), 'detail'] as const,
   detail: (teamId: number, noticeId: number | null) =>
     [...noticeKeys.details(teamId), noticeId] as const,
+  reads: (teamId: number, noticeId: number | null) =>
+    [...noticeKeys.detail(teamId, noticeId), 'reads'] as const,
 }
 
 type ListCache = InfiniteData<PageResponse<NoticeListItemData>>
@@ -69,6 +72,18 @@ export function useNoticeDetail(teamId: number, noticeId: number | null, enabled
     queryKey: noticeKeys.detail(teamId, noticeId),
     queryFn: () => fetchNotice(noticeId!),
     enabled: enabled && noticeId !== null,
+    retry: false,
+  })
+}
+
+// NTC-07 읽음 확인. 상세 조회가 끝나 내 읽음이 반영된 뒤에 부르고, 상세를 열 때마다 새로 불러온다
+export function useNoticeReads(teamId: number, noticeId: number | null, enabled = true) {
+  return useQuery({
+    queryKey: noticeKeys.reads(teamId, noticeId),
+    queryFn: () => fetchNoticeReads(noticeId!),
+    enabled: enabled && noticeId !== null,
+    staleTime: 0,
+    refetchOnMount: 'always',
     retry: false,
   })
 }

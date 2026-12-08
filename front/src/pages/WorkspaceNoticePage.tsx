@@ -10,6 +10,7 @@ import { NoticeConfirmModal } from '../features/workspace/notice/components/Noti
 import { NoticeDetail } from '../features/workspace/notice/components/NoticeDetail'
 import { NoticeFormModal } from '../features/workspace/notice/components/NoticeFormModal'
 import { NoticeList } from '../features/workspace/notice/components/NoticeList'
+import { NoticeReadStatusModal } from '../features/workspace/notice/components/NoticeReadStatusModal'
 import {
   NoticeEmpty,
   NoticeError,
@@ -20,6 +21,7 @@ import {
   useForgetNotice,
   useNoticeDetail,
   useNoticeList,
+  useNoticeReads,
   useSyncNoticeRead,
 } from '../features/workspace/notice/hooks'
 import { useNoticeActions } from '../features/workspace/notice/useNoticeActions'
@@ -79,6 +81,22 @@ function NoticeTab({ basePath }: { basePath: string }) {
       (detail.data !== undefined && !notice))
 
   useSyncNoticeRead(teamId, gone ? undefined : notice?.noticeId, detail.dataUpdatedAt, list.data)
+
+  // NTC-07 상세 조회가 끝난 뒤에 읽음 현황을 불러야 내 읽음이 반영된다
+  const readsEnabled = !actions.detailPaused && !gone && Boolean(notice) && !detail.isFetching
+  const reads = useNoticeReads(teamId, notice?.noticeId ?? null, readsEnabled)
+  const readStatus = reads.isError ? undefined : reads.data
+  const [readsModalNoticeId, setReadsModalNoticeId] = useState<number | null>(null)
+  const canOpenReadStatus =
+    readStatus !== undefined &&
+    readStatus.totalCount > 0 &&
+    readStatus.readers !== null &&
+    readStatus.unreaders !== null
+  const readsModalOpen =
+    !modalOpen &&
+    notice !== undefined &&
+    readsModalNoticeId === notice.noticeId &&
+    canOpenReadStatus
 
   const leaveGoneNotice = useEffectEvent(() => {
     toast.show(GONE_MESSAGE)
@@ -154,7 +172,17 @@ function NoticeTab({ basePath }: { basePath: string }) {
             onDelete: () => actions.requestDelete(notice),
           }
         : undefined
-      return <NoticeDetail notice={notice} isLeftMember={isLeftMember} actions={detailActions} />
+      return (
+        <NoticeDetail
+          notice={notice}
+          isLeftMember={isLeftMember}
+          actions={detailActions}
+          readStatus={readStatus}
+          onOpenReadStatus={
+            canOpenReadStatus ? () => setReadsModalNoticeId(notice.noticeId) : undefined
+          }
+        />
+      )
     }
     if (detail.isError) return <NoticeError onRetry={() => detail.refetch()} />
     return <NoticeSkeleton />
@@ -217,6 +245,17 @@ function NoticeTab({ basePath }: { basePath: string }) {
         />
       )
     }
+    if (readsModalOpen && readStatus?.readers && readStatus.unreaders) {
+      return (
+        <NoticeReadStatusModal
+          readCount={readStatus.readCount}
+          totalCount={readStatus.totalCount}
+          readers={readStatus.readers}
+          unreaders={readStatus.unreaders}
+          onClose={() => setReadsModalNoticeId(null)}
+        />
+      )
+    }
     return null
   }
 
@@ -227,7 +266,7 @@ function NoticeTab({ basePath }: { basePath: string }) {
   return (
     <>
       {/* inert: 공통 Modal에 포커스 가두기가 없어 Tab으로 뒤쪽 버튼을 누르지 못하게 */}
-      <div inert={modalOpen} className="flex flex-1 flex-col lg:min-h-0">
+      <div inert={modalOpen || readsModalOpen} className="flex flex-1 flex-col lg:min-h-0">
         {noId && empty ? (
           <NoticeEmpty onCreate={onCreate} />
         ) : noId && listFailed ? (

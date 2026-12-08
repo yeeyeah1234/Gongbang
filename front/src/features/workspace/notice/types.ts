@@ -29,3 +29,23 @@ export interface NoticeCreateRequest extends NoticeUpdateRequest {
   required?: boolean
   pinned: boolean
 }
+
+// NTC-07 GET /api/notices/{noticeId}/reads
+export interface NoticeReader {
+  memberId: number
+  nickname: string
+  readAt: string
+}
+
+export interface NoticeUnreader {
+  memberId: number
+  nickname: string
+}
+
+export interface NoticeReadStatusData {
+  readCount: number
+  totalCount: number
+  // 팀장이 아니면 서버가 null을 내려준다
+  readers: NoticeReader[] | null
+  unreaders: NoticeUnreader[] | null
+}

@@ -13,16 +13,22 @@ import static org.mockito.Mockito.when;
 import com.gongbang.global.common.PageResponse;
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
+import com.gongbang.member.dto.MemberProfileSummary;
 import com.gongbang.member.service.MemberService;
 import com.gongbang.team.service.TeamMemberService;
 import com.gongbang.workspace.notice.domain.Notice;
+import com.gongbang.workspace.notice.domain.NoticeRead;
+import com.gongbang.workspace.notice.domain.NoticeReadId;
 import com.gongbang.workspace.notice.dto.NoticeAuthor;
 import com.gongbang.workspace.notice.dto.NoticeDetailResponse;
 import com.gongbang.workspace.notice.dto.NoticeListItemResponse;
+import com.gongbang.workspace.notice.dto.NoticeReadStatusResponse;
 import com.gongbang.workspace.notice.repository.NoticeReadRepository;
 import com.gongbang.workspace.notice.repository.NoticeRepository;
+import java.lang.reflect.Constructor;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -259,5 +265,170 @@ class NoticeQueryServiceTest {
         when(noticeRepository.countUnread(TEAM_ID, ME)).thenReturn(3L);
 
         assertThat(noticeQueryService.getUnreadCount(ME, TEAM_ID).count()).isEqualTo(3L);
+    }
+
+    // ---------- 읽음 확인 (NTC-07) ----------
+
+    private static NoticeRead noticeRead(Long noticeId, Long memberId, LocalDateTime readAt) {
+        try {
+            Constructor<NoticeRead> constructor = NoticeRead.class.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            NoticeRead read = constructor.newInstance();
+            ReflectionTestUtils.setField(read, "id", new NoticeReadId(noticeId, memberId));
+            ReflectionTestUtils.setField(read, "readAt", readAt);
+            return read;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    @DisplayName("읽음 확인: 팀장이면 읽은·안 읽은 팀원 목록을 포함해 내려주고 읽음 기록을 남기지 않는다")
+    void 읽음확인_팀장이면_목록_포함() {
+        Long memberA = 21L;
+        Long memberB = 22L;
+        Long memberC = 23L;
+        LocalDateTime t1 = LocalDateTime.of(2026, 12, 8, 10, 0);
+        LocalDateTime t2 = LocalDateTime.of(2026, 12, 8, 11, 0);
+
+        when(noticeRepository.findById(5L))
+                .thenReturn(Optional.of(notice(5L, LEADER_ID, "내용", false)));
+        when(teamMemberService.findActiveMemberIds(TEAM_ID))
+                .thenReturn(List.of(LEADER_ID, memberA, memberB, memberC));
+        when(teamMemberService.isLeader(TEAM_ID, LEADER_ID)).thenReturn(true);
+        when(noticeReadRepository.findByNoticeIdAndMemberIdInOrderByReadAtAsc(
+                        5L, List.of(memberA, memberB, memberC)))
+                .thenReturn(List.of(noticeRead(5L, memberB, t1), noticeRead(5L, memberA, t2)));
+        when(memberService.getProfileSummaries(List.of(memberA, memberB, memberC)))
+                .thenReturn(
+                        Map.of(
+                                memberA, new MemberProfileSummary(memberA, "가나다", null, List.of()),
+                                memberB, new MemberProfileSummary(memberB, "김하늘", null, List.of()),
+                                memberC,
+                                        new MemberProfileSummary(memberC, "이바다", null, List.of())));
+
+        NoticeReadStatusResponse result = noticeQueryService.getNoticeReads(LEADER_ID, 5L);
+
+        assertThat(result.readCount()).isEqualTo(2);
+        assertThat(result.totalCount()).isEqualTo(3);
+        assertThat(result.readers())
+                .containsExactly(
+                        new NoticeReadStatusResponse.Reader(memberB, "김하늘", t1),
+                        new NoticeReadStatusResponse.Reader(memberA, "가나다", t2));
+        assertThat(result.unreaders())
+                .containsExactly(new NoticeReadStatusResponse.Unreader(memberC, "이바다"));
+        verify(noticeReadRepository, never()).markRead(any(), any());
+    }
+
+    @Test
+    @DisplayName("읽음 확인: 팀원이면 readCount·totalCount만 내려주고 readers·unreaders는 null")
+    void 읽음확인_팀원이면_목록_null() {
+        Long memberB = 22L;
+        when(noticeRepository.findById(5L))
+                .thenReturn(Optional.of(notice(5L, LEADER_ID, "내용", false)));
+        when(teamMemberService.findActiveMemberIds(TEAM_ID))
+                .thenReturn(List.of(LEADER_ID, ME, memberB));
+        when(teamMemberService.isLeader(TEAM_ID, ME)).thenReturn(false);
+        when(noticeReadRepository.findByNoticeIdAndMemberIdInOrderByReadAtAsc(
+                        5L, List.of(ME, memberB)))
+                .thenReturn(List.of(noticeRead(5L, ME, LocalDateTime.of(2026, 12, 8, 10, 0))));
+
+        NoticeReadStatusResponse result = noticeQueryService.getNoticeReads(ME, 5L);
+
+        assertThat(result.readCount()).isEqualTo(1);
+        assertThat(result.totalCount()).isEqualTo(2);
+        assertThat(result.readers()).isNull();
+        assertThat(result.unreaders()).isNull();
+        verify(memberService, never()).getProfileSummaries(any());
+        verify(noticeReadRepository, never()).markRead(any(), any());
+    }
+
+    @Test
+    @DisplayName("읽음 확인: 공지 팀의 현재 팀원이 아니면 403 NOT_TEAM_MEMBER")
+    void 읽음확인_팀원이_아니면_403() {
+        when(noticeRepository.findById(5L))
+                .thenReturn(Optional.of(notice(5L, LEADER_ID, "내용", false)));
+        givenNotMember(OUTSIDER);
+
+        assertErrorCode(
+                () -> noticeQueryService.getNoticeReads(OUTSIDER, 5L), ErrorCode.NOT_TEAM_MEMBER);
+        verify(noticeReadRepository, never())
+                .findByNoticeIdAndMemberIdInOrderByReadAtAsc(any(), any());
+    }
+
+    @Test
+    @DisplayName("읽음 확인: 없는 공지면 404 RESOURCE_NOT_FOUND")
+    void 읽음확인_없는_공지면_404() {
+        when(noticeRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertErrorCode(
+                () -> noticeQueryService.getNoticeReads(ME, 99L), ErrorCode.RESOURCE_NOT_FOUND);
+        verify(noticeReadRepository, never())
+                .findByNoticeIdAndMemberIdInOrderByReadAtAsc(any(), any());
+    }
+
+    @Test
+    @DisplayName("읽음 확인: getProfileSummaries에 없는 memberId는 닉네임을 「탈퇴한 사용자」로 채운다")
+    void 읽음확인_프로필에_없는_회원은_탈퇴한_사용자() {
+        Long missingReader = 21L;
+        Long missingUnreader = 22L;
+        LocalDateTime readAt = LocalDateTime.of(2026, 12, 8, 10, 0);
+
+        when(noticeRepository.findById(5L))
+                .thenReturn(Optional.of(notice(5L, LEADER_ID, "내용", false)));
+        when(teamMemberService.findActiveMemberIds(TEAM_ID))
+                .thenReturn(List.of(LEADER_ID, missingReader, missingUnreader));
+        when(teamMemberService.isLeader(TEAM_ID, LEADER_ID)).thenReturn(true);
+        when(noticeReadRepository.findByNoticeIdAndMemberIdInOrderByReadAtAsc(
+                        5L, List.of(missingReader, missingUnreader)))
+                .thenReturn(List.of(noticeRead(5L, missingReader, readAt)));
+        when(memberService.getProfileSummaries(List.of(missingReader, missingUnreader)))
+                .thenReturn(Map.of());
+
+        NoticeReadStatusResponse result = noticeQueryService.getNoticeReads(LEADER_ID, 5L);
+
+        assertThat(result.readers())
+                .containsExactly(
+                        new NoticeReadStatusResponse.Reader(missingReader, "탈퇴한 사용자", readAt));
+        assertThat(result.unreaders())
+                .containsExactly(new NoticeReadStatusResponse.Unreader(missingUnreader, "탈퇴한 사용자"));
+    }
+
+    @Test
+    @DisplayName("읽음 확인: 작성자가 나간 팀원이거나 null이면 현재 팀원 전체가 대상이 된다")
+    void 읽음확인_작성자_나감_또는_null() {
+        Long leftAuthor = 999L;
+        when(noticeRepository.findById(5L))
+                .thenReturn(Optional.of(notice(5L, leftAuthor, "내용", false)));
+        when(noticeRepository.findById(6L)).thenReturn(Optional.of(notice(6L, null, "내용", false)));
+        when(teamMemberService.findActiveMemberIds(TEAM_ID)).thenReturn(List.of(LEADER_ID, ME));
+        when(teamMemberService.isLeader(TEAM_ID, ME)).thenReturn(false);
+        when(noticeReadRepository.findByNoticeIdAndMemberIdInOrderByReadAtAsc(
+                        eq(5L), eq(List.of(LEADER_ID, ME))))
+                .thenReturn(List.of());
+        when(noticeReadRepository.findByNoticeIdAndMemberIdInOrderByReadAtAsc(
+                        eq(6L), eq(List.of(LEADER_ID, ME))))
+                .thenReturn(List.of());
+
+        assertThat(noticeQueryService.getNoticeReads(ME, 5L).totalCount()).isEqualTo(2);
+        assertThat(noticeQueryService.getNoticeReads(ME, 6L).totalCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("읽음 확인: 팀원이 작성자 혼자뿐이면 0 / 0이고 리포지토리를 조회하지 않는다")
+    void 읽음확인_대상_0명() {
+        when(noticeRepository.findById(5L))
+                .thenReturn(Optional.of(notice(5L, LEADER_ID, "내용", false)));
+        when(teamMemberService.findActiveMemberIds(TEAM_ID)).thenReturn(List.of(LEADER_ID));
+        when(teamMemberService.isLeader(TEAM_ID, LEADER_ID)).thenReturn(true);
+
+        NoticeReadStatusResponse result = noticeQueryService.getNoticeReads(LEADER_ID, 5L);
+
+        assertThat(result.readCount()).isZero();
+        assertThat(result.totalCount()).isZero();
+        assertThat(result.readers()).isEmpty();
+        assertThat(result.unreaders()).isEmpty();
+        verify(noticeReadRepository, never())
+                .findByNoticeIdAndMemberIdInOrderByReadAtAsc(any(), any());
     }
 }

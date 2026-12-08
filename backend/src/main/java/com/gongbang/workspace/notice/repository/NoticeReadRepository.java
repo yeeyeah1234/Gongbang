@@ -31,4 +31,12 @@ public interface NoticeReadRepository extends JpaRepository<NoticeRead, NoticeRe
                     + " where r.id.memberId = :memberId and r.id.noticeId in :noticeIds")
     List<Long> findReadNoticeIds(
             @Param("memberId") Long memberId, @Param("noticeIds") Collection<Long> noticeIds);
+
+    /** NTC-07: 대상 팀원들의 읽음 기록을 처음 읽은 시각 오래된 순으로 조회한다. */
+    @Query(
+            "select r from NoticeRead r"
+                    + " where r.id.noticeId = :noticeId and r.id.memberId in :memberIds"
+                    + " order by r.readAt asc, r.id.memberId asc")
+    List<NoticeRead> findByNoticeIdAndMemberIdInOrderByReadAtAsc(
+            @Param("noticeId") Long noticeId, @Param("memberIds") Collection<Long> memberIds);
 }
