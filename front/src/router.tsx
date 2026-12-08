@@ -1,3 +1,4 @@
+import NotFoundPage from './pages/NotFoundPage'
 import RequiredNicknamePage from './pages/mypage/RequiredNicknamePage'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { SiteLayout } from './components/layout/SiteLayout'
@@ -248,6 +249,8 @@ export const router = createBrowserRouter([
           { path: '/oauth/callback', element: <OAuthCallbackPage /> },
           // MY-05 공개 프로필
           { path: '/members/:memberId', element: <PublicProfilePage /> },
+          // 위아래 어느 경로에도 맞지 않는 주소 (#249)
+          { path: '*', element: <NotFoundPage /> },
           {
             // AUTH-12 ②: 로그인이 필요한 화면 (마이페이지, 알림, 운영 공지)
             element: <RequireLogin />,
