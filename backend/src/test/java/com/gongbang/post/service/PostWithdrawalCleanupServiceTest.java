@@ -59,7 +59,12 @@ class PostWithdrawalCleanupServiceTest {
                         applicationCloseService,
                         invitationCancelService,
                         recruitNotifier,
-                        eventPublisher);
+                        eventPublisher,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
         given(recruitPostRepository.findIdsByAuthorIdAndStatus(MEMBER_ID, PostStatus.RECRUITING))
                 .willReturn(List.of(MY_POST_ID));
     }

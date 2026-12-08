@@ -38,6 +38,7 @@ public class PostDetailService {
     private final PostMembershipService postMembershipService;
     private final MemberService memberService;
     private final PostImageService postImageService;
+    private final PostManagerService postManagerService;
 
     /**
      * PST-005 모집글 상세. 없거나 삭제된 글이면 404 POST_NOT_FOUND (PST-004 ⑤).
@@ -75,6 +76,8 @@ public class PostDetailService {
         MyStatus myStatus = myStatus(post, viewerId, myApplication);
         Long myApplicationId = myApplication.map(MyApplication::applicationId).orElse(null);
         AuthorInfo author = author(post.getAuthorId());
+        boolean canManageApplicants =
+                viewerId != null && postManagerService.managerId(post).equals(viewerId);
 
         if (post.getExternalContest() != null) {
             String categoryName =
@@ -89,6 +92,7 @@ public class PostDetailService {
                     viewCount,
                     myStatus,
                     myApplicationId,
+                    canManageApplicants,
                     today);
         }
         ContestSummary contest =
@@ -96,7 +100,14 @@ public class PostDetailService {
                         .findSummary(post.getContestId())
                         .orElseThrow(() -> new IllegalStateException("모집글의 공모전이 없습니다"));
         return PostDetailResponse.of(
-                post, contest, author, viewCount, myStatus, myApplicationId, today);
+                post,
+                contest,
+                author,
+                viewCount,
+                myStatus,
+                myApplicationId,
+                canManageApplicants,
+                today);
     }
 
     /** 작성자 닉네임·프로필 사진 (INT-002 ①). 탈퇴한 회원은 목록과 같이 「탈퇴한 사용자」, 사진 없음 (MY-11). */

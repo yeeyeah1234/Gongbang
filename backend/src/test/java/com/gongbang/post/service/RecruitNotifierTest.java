@@ -28,7 +28,15 @@ class RecruitNotifierTest {
 
     @BeforeEach
     void setUp() {
-        recruitNotifier = new RecruitNotifier(notificationService, memberService);
+        recruitNotifier =
+                new RecruitNotifier(
+                        notificationService,
+                        memberService,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
         LocalDate start = LocalDate.of(2026, 11, 17);
         post = RecruitPost.withContest(7L, 3L, "AI 팀원 모집", "내용", 4, start, start, null);
         ReflectionTestUtils.setField(post, "id", 10L);

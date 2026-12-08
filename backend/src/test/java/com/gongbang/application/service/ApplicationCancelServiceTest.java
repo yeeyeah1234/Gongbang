@@ -56,7 +56,12 @@ class ApplicationCancelServiceTest {
                         postQueryService,
                         teamJoinService,
                         recruitNotifier,
-                        postMembershipService);
+                        postMembershipService,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
     }
 
     private Application givenApplication(ApplicationStatus status) {

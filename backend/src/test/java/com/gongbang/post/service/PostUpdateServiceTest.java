@@ -62,7 +62,12 @@ class PostUpdateServiceTest {
                         applicationCloseService,
                         invitationCancelService,
                         recruitNotifier,
-                        eventPublisher);
+                        eventPublisher,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
     }
 
     /** 확정 인원 currentCount명, 목표 4명, 모집 기간 오늘~12/1인 서비스 공모전 글. */

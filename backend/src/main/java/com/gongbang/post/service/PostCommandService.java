@@ -56,6 +56,7 @@ public class PostCommandService {
     private final InvitationCancelService invitationCancelService;
     private final RecruitNotifier recruitNotifier;
     private final ApplicationEventPublisher eventPublisher;
+    private final PostManagerService postManagerService;
 
     /**
      * PST-002 모집글 작성. 작성자가 확정 인원 1명인 「모집중」 글을 만든다. 팀은 첫 수락 때 만든다 (INT-006).
@@ -254,8 +255,8 @@ public class PostCommandService {
     }
 
     /**
-     * REC-006 ② 수동 모집 완료. 작성자만 할 수 있고(403 NOT_POST_AUTHOR), 이미 모집완료면 409 POST_COMPLETED. 정원이 안 찼는지
-     * 묻는 확인 모달은 화면에서 띄운다. 수락과 겹치지 않게 모집글 행을 잠근 뒤 처리한다.
+     * REC-006 ② 수동 모집 완료. 팀장(팀이 없으면 작성자)만 할 수 있고, 이미 모집완료면 409 POST_COMPLETED. 정원이 안 찼는지 묻는 확인 모달은
+     * 화면에서 띄운다. 수락과 겹치지 않게 모집글 행을 잠근 뒤 처리한다.
      *
      * <p>③ 완료 뒤 새 지원·수락은 지원·수락 쪽에서 모집중이 아니면 막는다. ④ 남은 대기 지원은 자동 거절하고 거절 알림을 보낸다(보낸 사람 없음, 자동 완료와
      * 같음). 대기 중인 팀 초대도 취소한다(INT-005 ④). ⑤ 팀·채팅방은 손대지 않는다.
@@ -265,7 +266,8 @@ public class PostCommandService {
     }
 
     PostCompleteResponse complete(Long memberId, Long postId, LocalDateTime now) {
-        RecruitPost post = lockOwnPost(memberId, postId);
+        RecruitPost post = lockPost(postId);
+        postManagerService.requireManagerForUpdate(post, memberId);
         if (!post.isRecruiting()) {
             throw new BusinessException(ErrorCode.POST_COMPLETED);
         }

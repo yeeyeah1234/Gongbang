@@ -12,6 +12,7 @@ import com.gongbang.global.error.exception.BusinessException;
 import com.gongbang.member.dto.ApplicantProfile;
 import com.gongbang.member.service.MemberService;
 import com.gongbang.post.domain.RecruitPost;
+import com.gongbang.post.service.PostManagerService;
 import com.gongbang.post.service.PostQueryService;
 import com.gongbang.team.service.TeamService;
 import java.util.EnumMap;
@@ -39,10 +40,11 @@ public class ApplicantQueryService {
     private final PostQueryService postQueryService;
     private final MemberService memberService;
     private final TeamService teamService;
+    private final PostManagerService postManagerService;
 
     /**
-     * REC-003 지원자 목록. 작성자만 본다 (403 NOT_POST_AUTHOR). 탭별 인원 수와 고른 탭의 지원자를 먼저 지원한 순으로 준다. 수락 탭과 그 인원
-     * 수에는 현재 팀원만 넣는다.
+     * REC-003 지원자 목록. 팀장(팀이 없으면 작성자)만 본다. 탭별 인원 수와 고른 탭의 지원자를 먼저 지원한 순으로 준다. 수락 탭과 그 인원 수에는 현재 팀원만
+     * 넣는다.
      *
      * @param memberId 로그인 회원 ID (인증 모듈에서 받는다)
      * @param status PENDING / ACCEPTED / REJECTED. null이면 PENDING (처음엔 대기 탭)
@@ -50,9 +52,7 @@ public class ApplicantQueryService {
     public ApplicantListResponse getApplicants(Long memberId, Long postId, String status) {
         ApplicationStatus tab = parseTab(status);
         RecruitPost post = postQueryService.getActivePost(postId);
-        if (!post.getAuthorId().equals(memberId)) {
-            throw new BusinessException(ErrorCode.NOT_POST_AUTHOR);
-        }
+        postManagerService.requireManager(post, memberId);
 
         List<Application> accepted = acceptedTeamMembers(postId);
         List<Application> applications =

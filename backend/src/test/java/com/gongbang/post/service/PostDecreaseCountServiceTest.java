@@ -53,7 +53,12 @@ class PostDecreaseCountServiceTest {
                         applicationCloseService,
                         invitationCancelService,
                         recruitNotifier,
-                        eventPublisher);
+                        eventPublisher,
+                        new com.gongbang.post.service.PostManagerService(
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamService.class),
+                                org.mockito.Mockito.mock(
+                                        com.gongbang.team.service.TeamMemberService.class)));
     }
 
     /** 목표 4명, 확정 currentCount명인 글을 잠금 조회로 돌려준다. */

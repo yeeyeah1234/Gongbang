@@ -1,16 +1,20 @@
 package com.gongbang.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.gongbang.global.error.ErrorCode;
 import com.gongbang.global.error.exception.BusinessException;
+import com.gongbang.team.service.TeamMemberManagementService;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +24,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * REC-004 지원자 수락을 실제 MySQL에서 동시에 보내 모집글 행 잠금을 확인한다 (AGENTS.md 7 「동시 요청 테스트」).
@@ -50,6 +55,9 @@ class ApplicationAcceptMysqlTest {
 
     @Autowired private ApplicationCommandService applicationCommandService;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private TeamMemberManagementService teamMemberManagementService;
+    @Autowired private ApplicantQueryService applicantQueryService;
+    @Autowired private TransactionTemplate transactionTemplate;
 
     private long contestId;
     private long postId;
@@ -202,5 +210,48 @@ class ApplicationAcceptMysqlTest {
                                 String.class,
                                 postId))
                 .containsExactlyInAnyOrder("APPLY_ACCEPTED", "APPLY_ACCEPTED", "APPLY_REJECTED");
+    }
+
+    @Test
+    @DisplayName("팀장 위임이 커밋되기 전에 들어온 옛 팀장의 수락은 위임 뒤 403이고, 새 팀장이 지원자를 맡는다 (#255)")
+    void 위임과_겹친_옛_팀장의_수락은_막힌다() throws Exception {
+        List<Long> applicationIds =
+                jdbcTemplate.queryForList(
+                        "SELECT id FROM application WHERE post_id = ? ORDER BY id",
+                        Long.class,
+                        postId);
+        applicationCommandService.accept(AUTHOR_ID, applicationIds.get(0));
+        Long teamId =
+                jdbcTemplate.queryForObject(
+                        "SELECT id FROM team WHERE post_id = ?", Long.class, postId);
+        Long newLeaderId = APPLICANT_IDS.get(0);
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Future<?> oldLeaderAccept =
+                transactionTemplate.execute(
+                        status -> {
+                            teamMemberManagementService.delegateLeader(
+                                    teamId, AUTHOR_ID, newLeaderId);
+                            Future<?> future =
+                                    executor.submit(
+                                            () ->
+                                                    applicationCommandService.accept(
+                                                            AUTHOR_ID, applicationIds.get(1)));
+                            // 수락이 팀 행 잠금에서 기다리는 동안은 끝나지 않는다
+                            assertThatThrownBy(() -> future.get(1, TimeUnit.SECONDS))
+                                    .isInstanceOf(TimeoutException.class);
+                            return future;
+                        });
+
+        assertThatThrownBy(() -> oldLeaderAccept.get(30, TimeUnit.SECONDS))
+                .cause()
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_TEAM_LEADER));
+        executor.shutdown();
+
+        assertThat(applicantQueryService.getApplicants(newLeaderId, postId, "PENDING").items())
+                .hasSize(2);
+        applicationCommandService.accept(newLeaderId, applicationIds.get(1));
     }
 }

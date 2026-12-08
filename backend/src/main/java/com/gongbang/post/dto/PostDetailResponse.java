@@ -28,7 +28,8 @@ public record PostDetailResponse(
         LocalDate recruitEndDate,
         String relatedUrl,
         MyStatus myStatus,
-        Long myApplicationId) {
+        Long myApplicationId,
+        boolean canManageApplicants) {
 
     /**
      * 공모전 카드 (①). dDay는 마감 당일 0, 지나면 음수. url은 외부 공모전 링크(새 탭)이고 서비스 공모전이면 null(화면이 contestId로 공모전
@@ -80,6 +81,7 @@ public record PostDetailResponse(
             int viewCount,
             MyStatus myStatus,
             Long myApplicationId,
+            boolean canManageApplicants,
             LocalDate today) {
         return of(
                 post,
@@ -89,7 +91,8 @@ public record PostDetailResponse(
                 author,
                 viewCount,
                 myStatus,
-                myApplicationId);
+                myApplicationId,
+                canManageApplicants);
     }
 
     /** 외부 공모전 글. 대표 이미지는 올린 사진 첫 장, 없으면 링크에서 불러온 og:image (⑤, PST-007 ⑤). */
@@ -101,6 +104,7 @@ public record PostDetailResponse(
             int viewCount,
             MyStatus myStatus,
             Long myApplicationId,
+            boolean canManageApplicants,
             LocalDate today) {
         ExternalContest external = post.getExternalContest();
         return of(
@@ -111,7 +115,8 @@ public record PostDetailResponse(
                 author,
                 viewCount,
                 myStatus,
-                myApplicationId);
+                myApplicationId,
+                canManageApplicants);
     }
 
     private static PostDetailResponse of(
@@ -122,7 +127,8 @@ public record PostDetailResponse(
             AuthorInfo author,
             int viewCount,
             MyStatus myStatus,
-            Long myApplicationId) {
+            Long myApplicationId,
+            boolean canManageApplicants) {
         return new PostDetailResponse(
                 post.getId(),
                 post.getTitle(),
@@ -140,6 +146,7 @@ public record PostDetailResponse(
                 post.getRecruitEndDate(),
                 post.getRelatedUrl(),
                 myStatus,
-                myApplicationId);
+                myApplicationId,
+                canManageApplicants);
     }
 }

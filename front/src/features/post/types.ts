@@ -92,6 +92,8 @@ export interface PostDetail {
   relatedUrl: string | null
   myStatus: PostMyStatus
   myApplicationId: number | null
+  // 지원자 관리·모집 완료를 맡은 사람인지: 팀이 있으면 현재 팀장, 없으면 작성자 (#255)
+  canManageApplicants: boolean
 }
 
 // API 명세서 REC-001
