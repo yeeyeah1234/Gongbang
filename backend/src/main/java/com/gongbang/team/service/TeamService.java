@@ -68,6 +68,12 @@ public class TeamService {
         teamMemberRepository.save(TeamMember.member(team, memberId, colorIndex));
     }
 
+    /** 회원이 현재 팀장인 팀들의 모집글 ID (NET-02 팀 초대). */
+    @Transactional(readOnly = true)
+    public java.util.List<Long> findLedPostIds(Long memberId) {
+        return teamRepository.findLedPostIds(memberId);
+    }
+
     @Transactional(readOnly = true)
     public Optional<Long> findTeamIdByPostId(Long postId) {
         return teamRepository.findByPostId(postId).map(Team::getId);

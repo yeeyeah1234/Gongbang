@@ -29,9 +29,12 @@ import com.gongbang.post.domain.PostStatus;
 import com.gongbang.post.domain.RecruitPost;
 import com.gongbang.post.dto.TeamJoinResult;
 import com.gongbang.post.service.PostCommandService;
+import com.gongbang.post.service.PostManagerService;
 import com.gongbang.post.service.PostMembershipService;
 import com.gongbang.post.service.PostQueryService;
 import com.gongbang.post.service.TeamJoinService;
+import com.gongbang.team.service.TeamMemberService;
+import com.gongbang.team.service.TeamService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -47,6 +50,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class InvitationCommandServiceTest {
 
+    @Mock private TeamService teamService;
+    @Mock private TeamMemberService teamMemberService;
     @Mock private TeamInvitationRepository teamInvitationRepository;
     @Mock private PostCommandService postCommandService;
     @Mock private PostQueryService postQueryService;
@@ -67,6 +72,7 @@ class InvitationCommandServiceTest {
                         postCommandService,
                         postQueryService,
                         postMembershipService,
+                        new PostManagerService(teamService, teamMemberService),
                         teamJoinService,
                         invitationCancelService,
                         memberService,
@@ -144,6 +150,35 @@ class InvitationCommandServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ALREADY_INVITED);
+    }
+
+    @Test
+    @DisplayName("팀이 있으면 팀장을 넘긴 작성자의 초대는 403 NOT_TEAM_LEADER (#255)")
+    void 팀장을_넘긴_작성자_초대_403() {
+        RecruitPost myPost = samplePost(10L, 1L, true, false, null, "내 글");
+        given(postQueryService.getActivePost(10L)).willReturn(myPost);
+        given(teamService.findTeamIdByPostId(10L)).willReturn(Optional.of(5L));
+        given(teamMemberService.findLeaderId(5L)).willReturn(Optional.of(99L));
+
+        assertThatThrownBy(() -> commandService.invite(1L, new InvitationCreateRequest(10L, 2L)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NOT_TEAM_LEADER);
+    }
+
+    @Test
+    @DisplayName("팀장을 넘겨받은 회원은 작성자가 아니어도 초대할 수 있고, 검사를 통과해 대상 확인까지 간다 (#255)")
+    void 새_팀장_초대_권한() {
+        RecruitPost othersPost = samplePost(10L, 99L, true, false, null, "남의 글");
+        given(postQueryService.getActivePost(10L)).willReturn(othersPost);
+        given(teamService.findTeamIdByPostId(10L)).willReturn(Optional.of(5L));
+        given(teamMemberService.findLeaderId(5L)).willReturn(Optional.of(1L));
+        given(memberService.findActiveMember(2L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> commandService.invite(1L, new InvitationCreateRequest(10L, 2L)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.MEMBER_NOT_FOUND);
     }
 
     @Test

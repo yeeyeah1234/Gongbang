@@ -16,6 +16,11 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
             "select t.id as id, t.postId as postId from Team t join TeamMember tm on tm.team.id = t.id where tm.memberId = :memberId and tm.leftAt is null and t.deletedAt is null order by t.id")
     List<ActiveTeamMeta> findWithdrawalTeams(@Param("memberId") Long memberId);
 
+    /** NET-02 팀 초대: 회원이 현재 팀장인 팀의 모집글 ID. 삭제된 팀은 제외한다. */
+    @Query(
+            "select t.postId from Team t join TeamMember tm on tm.team.id = t.id where tm.memberId = :memberId and tm.role = com.gongbang.team.domain.TeamRole.LEADER and tm.leftAt is null and t.deletedAt is null")
+    List<Long> findLedPostIds(@Param("memberId") Long memberId);
+
     Optional<Team> findByPostId(Long postId);
 
     boolean existsByPostId(Long postId);

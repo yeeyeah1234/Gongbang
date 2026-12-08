@@ -11,7 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 지원자 관리(REC-003~005)와 수동 모집 완료(REC-006 ②)를 맡는 회원. 팀이 있으면 현재 팀장이고, 팀이 없으면(첫 수락 전) 작성자다 (#255 B안).
+ * 지원자 관리(REC-003~005), 수동 모집 완료(REC-006 ②), 팀 초대(NET-02)를 맡는 회원. 팀이 있으면 현재 팀장이고, 팀이 없으면(첫 수락 전)
+ * 작성자다 (#255 B안).
  */
 @Service
 @RequiredArgsConstructor

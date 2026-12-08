@@ -17,6 +17,7 @@ import com.gongbang.post.dto.PostListItemResponse.AuthorInfo;
 import com.gongbang.post.dto.PostListItemResponse.ContestInfo;
 import com.gongbang.post.repository.RecruitPostRepository;
 import com.gongbang.post.repository.RecruitPostSearchRepository;
+import com.gongbang.team.service.TeamService;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collection;
@@ -52,6 +53,8 @@ public class PostQueryService {
     private final MemberService memberService;
     private final CommentCountService commentCountService;
     private final RecruitPostSearchRepository recruitPostSearchRepository;
+    private final TeamService teamService;
+    private final PostManagerService postManagerService;
 
     /** 다른 도메인(지원자 목록 REC-003 등)용: 삭제되지 않은 모집글. 없거나 삭제됐으면 404 POST_NOT_FOUND. 잠그지 않는다. */
     public RecruitPost getActivePost(Long postId) {
@@ -62,13 +65,17 @@ public class PostQueryService {
     }
 
     /**
-     * NET-02 팀 초대 모달(김건우 GET /api/members/me/recruiting-posts)용: 내가 쓴 모집중인 글, 최신순. 삭제된 글과 모집완료 글은
-     * 뺀다 (INT-005 ④). 모집 종료일이 지난 「모집마감」 글은 저장된 상태가 모집중이라 넣는다 (초대 수락은 종료일 뒤에도 가능, REC-001).
+     * NET-02 팀 초대 모달(김건우 GET /api/members/me/recruiting-posts)용: 내가 맡은 모집중인 글, 최신순. 맡은 글은 팀이 있으면 내가
+     * 팀장인 글, 없으면 내가 쓴 글이다 (#255). 삭제된 글과 모집완료 글은 뺀다 (INT-005 ④). 모집 종료일이 지난 「모집마감」 글은 저장된 상태가 모집중이라
+     * 넣는다 (초대 수락은 종료일 뒤에도 가능, REC-001).
      */
-    public List<RecruitPost> getMyRecruitingPosts(Long authorId) {
+    public List<RecruitPost> getMyRecruitingPosts(Long memberId) {
         return recruitPostRepository
-                .findByAuthorIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
-                        authorId, PostStatus.RECRUITING);
+                .findByAuthorIdOrIds(
+                        memberId, teamService.findLedPostIds(memberId), PostStatus.RECRUITING)
+                .stream()
+                .filter(post -> postManagerService.managerId(post).equals(memberId))
+                .toList();
     }
 
     /** PST-001 모집글 목록. 비회원도 본다 (⑤). 삭제된 글은 빠진다. */
